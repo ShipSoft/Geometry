@@ -71,6 +71,12 @@ GeoIntrusivePtr<GeoPhysVol> calo_fibre_hp::makeLayer(
     const auto cladLog = make_intrusive<GeoLogVol>("HPL_CladLog", cladShape, fibreMat);
     const auto coreLog = make_intrusive<GeoLogVol>("HPL_FiberCoreLog", coreShape, fibreMat);
 
+    // All fibres are identical, so one cladding with its core is placed at
+    // every position.
+    const auto fibre = make_intrusive<GeoPhysVol>(cladLog);
+    fibre->add(make_intrusive<GeoNameTag>("HPL_Core"));
+    fibre->add(make_intrusive<GeoPhysVol>(coreLog));
+
     // ── fibre tiling: three hexagonally close-packed sublayers ────────────
     // Positions come from calo::fibreCentre(), shared with the digitiser.
     // The casing is shared by every layer of this orientation, so names and
@@ -83,18 +89,12 @@ GeoIntrusivePtr<GeoPhysVol> calo_fibre_hp::makeLayer(
             const double fibrePosition = gm(centre.across);
             const double xPos = fibresAlongY ? fibrePosition : 0.0;
             const double yPos = fibresAlongY ? 0.0 : fibrePosition;
-            const auto baseName = std::format("HPL_{}_S{}_F{}", orient, sublayer, i);
-
-            // cladding physical volume; core is a child of it
-            const auto cladPhys = make_intrusive<GeoPhysVol>(cladLog);
-            cladPhys->add(make_intrusive<GeoNameTag>(std::format("{}_Core", baseName)));
-            cladPhys->add(make_intrusive<GeoPhysVol>(coreLog));
-
-            casingPhys->add(make_intrusive<GeoNameTag>(std::format("{}_Clad", baseName)));
+            casingPhys->add(make_intrusive<GeoNameTag>(
+                std::format("HPL_{}_S{}_F{}_Clad", orient, sublayer, i)));
             casingPhys->add(make_intrusive<GeoIdentifierTag>(calo::fibreCopyNumber(sublayer, i)));
             casingPhys->add(make_intrusive<GeoTransform>(
                 GeoTrf::Translate3D(xPos, yPos, gm(centre.z)) * rotAxis));
-            casingPhys->add(cladPhys);
+            casingPhys->add(fibre);
         }
     }
     return casingPhys;
