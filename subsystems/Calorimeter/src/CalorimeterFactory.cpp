@@ -123,7 +123,10 @@ void CalorimeterFactory::buildStack(GeoPhysVol& container, const SharedLayers& s
     // z cursor: the layer stack is centred at z=0 in the container volume.
     double zCursor = -0.5 * gm(calo::kTotalStackZ);
 
-    int layerId = 0;  // monotonic identifier used for GeoIdentifierTag
+    // Layers are counted from 0 in each module; their copy numbers also
+    // encode the module, so they are unique across the calorimeter.
+    const int module = calo::moduleIndex(moduleX, moduleY);
+    int layerId = 0;
 
     // Lambda: wrap a layer in a named air-box envelope inside the container
     auto makeEnv = [&](const std::string& name, double halfZ,
@@ -132,7 +135,7 @@ void CalorimeterFactory::buildStack(GeoPhysVol& container, const SharedLayers& s
         const auto envLog = make_intrusive<GeoLogVol>(name + "_env", envShape, airMat);
         const auto envPhys = make_intrusive<GeoPhysVol>(envLog);
         container.add(make_intrusive<GeoNameTag>(name));
-        container.add(make_intrusive<GeoIdentifierTag>(layerId++));
+        container.add(make_intrusive<GeoIdentifierTag>(calo::layerCopyNumber(module, layerId++)));
         container.add(make_intrusive<GeoTransform>(GeoTrf::Translate3D(offsetX, offsetY, zCenter)));
         container.add(envPhys);
         return envPhys;
@@ -141,7 +144,7 @@ void CalorimeterFactory::buildStack(GeoPhysVol& container, const SharedLayers& s
     // Lambda: place a shared, already filled layer inside the container
     auto placeShared = [&](const std::string& name, const PVLink& layer, double zCenter) {
         container.add(make_intrusive<GeoNameTag>(name));
-        container.add(make_intrusive<GeoIdentifierTag>(layerId++));
+        container.add(make_intrusive<GeoIdentifierTag>(calo::layerCopyNumber(module, layerId++)));
         container.add(make_intrusive<GeoTransform>(GeoTrf::Translate3D(offsetX, offsetY, zCenter)));
         container.add(layer);
     };
@@ -179,7 +182,8 @@ void CalorimeterFactory::buildStack(GeoPhysVol& container, const SharedLayers& s
                         const auto volumeName =
                             std::format("{}_iron_{}{}", basePath, absorberIdx, moduleTag);
                         container.add(make_intrusive<GeoNameTag>(volumeName));
-                        container.add(make_intrusive<GeoIdentifierTag>(layerId++));
+                        container.add(make_intrusive<GeoIdentifierTag>(
+                            calo::layerCopyNumber(module, layerId++)));
                         container.add(make_intrusive<GeoTransform>(
                             GeoTrf::Translate3D(offsetX, offsetY, zCursor + sec.absorberHalfZ)));
                         container.add(make_intrusive<GeoPhysVol>(sec.absorberLog));
