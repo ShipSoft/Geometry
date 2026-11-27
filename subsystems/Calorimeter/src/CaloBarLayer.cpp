@@ -17,33 +17,6 @@ namespace SHiP::geometry {
 
 using units::gm;
 
-void calo_bar::placeLayer(GeoVPhysVol& mother, const GeoIntrusivePtr<const GeoLogVol>& barLog,
-                          units::LengthMm pitch, int nBars, units::LengthMm zCenter,
-                          std::string_view tagPrefix, int layerIndex, BarAxis axis,
-                          const std::string& nameSuffix) {
-    const double step = gm(pitch);
-    const double firstBarCenter = -0.5 * (nBars - 1) * step;
-
-    for (int i = 0; i < nBars; ++i) {
-        const double barCenter = firstBarCenter + (i * step);
-
-        double x = 0.0;
-        double y = 0.0;
-        if (axis == BarAxis::AlongX) {
-            x = barCenter;
-        } else {
-            y = barCenter;
-        }
-
-        const auto name = std::format("{}_L{}_B{}{}", tagPrefix, layerIndex, i, nameSuffix);
-
-        const auto barPhys = make_intrusive<GeoPhysVol>(barLog);
-        mother.add(make_intrusive<GeoNameTag>(name));
-        mother.add(make_intrusive<GeoTransform>(GeoTrf::Translate3D(x, y, gm(zCenter))));
-        mother.add(barPhys);
-    }
-}
-
 GeoIntrusivePtr<GeoPhysVol> calo_bar::makeLayer(const GeoIntrusivePtr<const GeoLogVol>& envLog,
                                                 const GeoIntrusivePtr<const GeoLogVol>& barLog,
                                                 units::LengthMm pitch, int nBars, BarAxis axis,
