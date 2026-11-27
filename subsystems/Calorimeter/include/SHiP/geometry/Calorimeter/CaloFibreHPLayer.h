@@ -8,9 +8,6 @@
 #include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoMaterial.h>
 #include <GeoModelKernel/GeoPhysVol.h>
-#include <GeoModelKernel/GeoVPhysVol.h>
-
-#include <string>
 
 namespace SHiP::geometry {
 
@@ -38,17 +35,6 @@ GeoIntrusivePtr<GeoPhysVol> makeLayer(const GeoIntrusivePtr<const GeoMaterial>& 
                                       units::LengthMm casingXY, units::LengthMm casingZ,
                                       units::LengthMm fiberDiam, units::LengthMm fiberCoreDiam,
                                       bool fibresAlongY);
-
-/// Places @p casing in @p mother at @p zCenter, named `{layerTag}_HPL_Casing{nameSuffix}`.
-void placeLayer(GeoVPhysVol& mother, const PVLink& casing, const std::string& layerTag,
-                units::LengthMm zCenter, const std::string& nameSuffix);
-
-/// Builds a casing of its own with makeLayer() and places it with placeLayer().
-void buildLayer(GeoVPhysVol& mother, const GeoIntrusivePtr<const GeoMaterial>& aluminiumMat,
-                const GeoIntrusivePtr<const GeoMaterial>& fibreMat, const std::string& layerTag,
-                units::LengthMm zCenter, units::LengthMm casingXY, units::LengthMm casingZ,
-                units::LengthMm fiberDiam, units::LengthMm fiberCoreDiam, bool fibresAlongY,
-                const std::string& nameSuffix);
 
 }  // namespace calo_fibre_hp
 

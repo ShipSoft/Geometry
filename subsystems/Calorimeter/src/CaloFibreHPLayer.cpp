@@ -100,25 +100,4 @@ GeoIntrusivePtr<GeoPhysVol> calo_fibre_hp::makeLayer(
     return casingPhys;
 }
 
-void calo_fibre_hp::placeLayer(GeoVPhysVol& mother, const PVLink& casing,
-                               const std::string& layerTag, units::LengthMm zCenter,
-                               const std::string& nameSuffix) {
-    mother.add(make_intrusive<GeoNameTag>(layerTag + "_HPL_Casing" + nameSuffix));
-    mother.add(make_intrusive<GeoTransform>(GeoTrf::Translate3D(0.0, 0.0, gm(zCenter))));
-    mother.add(casing);
-}
-
-void calo_fibre_hp::buildLayer(GeoVPhysVol& mother,
-                               const GeoIntrusivePtr<const GeoMaterial>& aluminiumMat,
-                               const GeoIntrusivePtr<const GeoMaterial>& fibreMat,
-                               const std::string& layerTag, units::LengthMm zCenter,
-                               units::LengthMm casingXY, units::LengthMm casingZ,
-                               units::LengthMm fiberDiam, units::LengthMm fiberCoreDiam,
-                               bool fibresAlongY, const std::string& nameSuffix) {
-    placeLayer(mother,
-               makeLayer(aluminiumMat, fibreMat, casingXY, casingZ, fiberDiam, fiberCoreDiam,
-                         fibresAlongY),
-               layerTag, zCenter, nameSuffix);
-}
-
 }  // namespace SHiP::geometry
