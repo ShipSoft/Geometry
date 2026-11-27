@@ -48,14 +48,18 @@ class CalorimeterFactory {
    private:
     Materials& m_materials;
 
-    /** The two HPL casings, each shared by every layer of its orientation. */
-    struct HplCasings {
-        GeoIntrusivePtr<GeoPhysVol> alongY;  ///< fibres along Y
-        GeoIntrusivePtr<GeoPhysVol> alongX;  ///< fibres along X
+    /** Filled layers, each shared by every slot of its type in every module. */
+    struct SharedLayers {
+        GeoIntrusivePtr<GeoPhysVol> hplAlongY;  ///< HPL casing, fibres along Y
+        GeoIntrusivePtr<GeoPhysVol> hplAlongX;  ///< HPL casing, fibres along X
+        GeoIntrusivePtr<GeoPhysVol> widePvtH;   ///< wide PVT bars, long along X
+        GeoIntrusivePtr<GeoPhysVol> widePvtV;   ///< wide PVT bars, long along Y
+        GeoIntrusivePtr<GeoPhysVol> thinPsH;    ///< thin PS bars, long along X
+        GeoIntrusivePtr<GeoPhysVol> thinPsV;    ///< thin PS bars, long along Y
     };
 
     /** Place one NX×NY tiled stack of layers inside @p container. */
-    void buildStack(GeoPhysVol& container, const HplCasings& hpl, int moduleX, int moduleY,
+    void buildStack(GeoPhysVol& container, const SharedLayers& shared, int moduleX, int moduleY,
                     double offsetX, double offsetY) const;
 };
 
