@@ -43,15 +43,19 @@ GeoPhysVol* calo_fibre_hp::makeLayer(const GeoMaterial* aluminiumMat, const GeoM
             "calo_fibre_hp::makeLayer: casing too thin for three close-packed "
             "fibre sublayers (needs >= fibre diameter * (1 + sqrt(3)))");
     }
+    // Compare the ratio itself before fibresPerSublayer() converts it to int,
+    // which is undefined for a ratio outside the int range. The int check
+    // catches a ratio just below the stride that the rounding tolerance lifts.
+    if (!(units::ratio(casingXYIn / fiberDiam) < calo::kHplCopyNumberStride) ||
+        calo::fibresPerSublayer(1, casingXYIn, fiberDiam) >= calo::kHplCopyNumberStride) {
+        throw std::runtime_error(
+            "calo_fibre_hp::makeLayer: too many fibres per sublayer for "
+            "calo::fibreCopyNumber()");
+    }
     if (calo::fibresPerSublayer(0, casingXYIn, fiberDiam) < 1) {
         throw std::runtime_error(
             "calo_fibre_hp::makeLayer: casing too narrow for a fibre in every "
             "sublayer (needs >= 2 * fibre diameter)");
-    }
-    if (calo::fibresPerSublayer(1, casingXYIn, fiberDiam) >= calo::kHplCopyNumberStride) {
-        throw std::runtime_error(
-            "calo_fibre_hp::makeLayer: too many fibres per sublayer for "
-            "calo::fibreCopyNumber()");
     }
 
     const std::string orient = fibresAlongY ? "V" : "H";

@@ -325,6 +325,11 @@ TEST_CASE("HplBuilderRejectsCopyNumberOverflow", "[calorimeter]") {
     CHECK_THROWS_AS(SHiP::geometry::calo_fibre_hp::makeLayer(hpl.al, hpl.ps, 2160.0 * mm, 1.0 * mm,
                                                              0.2 * mm, 0.18 * mm, true),
                     std::runtime_error);
+    // A row longer than INT_MAX fibres is rejected before the count is
+    // converted to int.
+    CHECK_THROWS_AS(SHiP::geometry::calo_fibre_hp::makeLayer(hpl.al, hpl.ps, 5.0e9 * mm, 10.0 * mm,
+                                                             1.0 * mm, 0.5 * mm, true),
+                    std::runtime_error);
 }
 
 TEST_CASE("HplFibreCountToleratesRounding", "[calorimeter]") {
