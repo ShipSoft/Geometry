@@ -3,6 +3,8 @@
 
 #include "SHiP/geometry/Publishing.h"
 
+#include "LinkSubsystems.h"
+
 #include <GeoModelKernel/GeoVFullPhysVol.h>
 
 #include <memory>
@@ -20,6 +22,8 @@ Publishers*& currentPublishers() noexcept {
 }
 
 }  // namespace
+
+void detail::linkPublishing() {}
 
 GeoPublisher& Publishers::system(const std::string& name) {
     auto& slot = m_publishers[name];
