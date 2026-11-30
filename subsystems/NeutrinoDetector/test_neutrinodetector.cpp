@@ -21,16 +21,17 @@ using SHiP::geometry::Materials;
 //   veto    3 planes × 7 bars                              =   21
 //   target  120 layers × (W + Si-X + Si-Y) + 3 Timing_Si   =  363
 //   MGC     10 layers × (W + Si-Station)                   =   20
-//   HCAL    Σ_section 14 × (Fe + FibreX + FibreY + tiles)
+//   HCAL    Σ_section 14 × (Fe + FibreX + FibreY + tiles) +
 //             S0 14×(3+12²)=2058, S1 14×(3+12²)=2058, S2 14×(3+12²)=2058 = 6174
+//           + 2 sections of steel supports along x, each side (14*2 + 2*14)= 56
 //                                                            ------
-//                                                             6578
+//                                                             6634
 TEST_CASE("NeutrinoDetectorChildCount", "[neutrinodetector]") {
     Materials materials;
     SHiP::geometry::NeutrinoDetectorFactory factory(materials);
     GeoPhysVol* snd = factory.build();
     REQUIRE(snd != nullptr);
-    CHECK(snd->getNChildVols() == 6578u);  // NOLINT(readability/check)
+    CHECK(snd->getNChildVols() == 6634u);  // NOLINT(readability/check)
 }
 
 // Every fibre plane of one orientation in a section is the same filled
