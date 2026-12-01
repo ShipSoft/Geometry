@@ -21,6 +21,13 @@ target_link_libraries(
 )
 catch_discover_tests(test_consistency)
 
+add_executable(test_publishing test_publishing.cpp)
+target_link_libraries(
+    test_publishing
+    PRIVATE ship_geometry Catch2::Catch2WithMain
+)
+catch_discover_tests(test_publishing)
+
 add_executable(test_registry test_registry.cpp)
 target_link_libraries(
     test_registry
