@@ -10,7 +10,7 @@ preview = ["pixi-build"]
 requires-pixi = ">=0.68"
 
 # Lets downstream dev environments (geometry_service, aegir, ...) consume the
-# geometry from source: `shipgeometry = { path = "../geometry" }`. Mirrors
+# geometry from source: `shipgeometry = { path = "../timber" }`. Mirrors
 # ship-conda-recipes/recipes/shipgeometry (the release recipe); keep the
 # version and the host dependencies in lockstep with it. The recipe still lists
 # geomodel-tools and nlohmann_json, which 0.3.0 needs; they go after the next
