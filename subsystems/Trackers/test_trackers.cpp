@@ -154,7 +154,7 @@ TEST_CASE("TrackersPublishesStations", "[trackers]") {
     }
 
     // Out of scope, a second build leaves the publisher alone (a publish
-    // into it would also throw on the reused keys).
+    // into it would also throw on the reused keys; see test_publishing).
     (void)TrackersFactory(materials).build();
     CHECK(all.front()->getPublishedFPV().size() == TrackersFactory::s_nStations);
 }

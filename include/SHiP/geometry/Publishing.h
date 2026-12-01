@@ -60,7 +60,9 @@ class PublishingScope {
  *
  * Goes to the innermost PublishingScope on this thread. Without one, nothing
  * is recorded, so building the geometry for simulation alone needs no setup.
- * Throws (from GeoPublisher) if @p key is already taken by another volume.
+ * Throws (from GeoPublisher, GeoModel >= 6.31) if @p key is already taken by
+ * another volume; publishing the same volume under the same key again is a
+ * no-op.
  */
 void publish(const std::string& system, const std::string& key, GeoVFullPhysVol* volume);
 
