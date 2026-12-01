@@ -358,16 +358,16 @@ void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* i
 
     for (int s = 0; s < s_hcal_n_sections; ++s) {
         // iron increases only in section X
-        const LengthMm iron_sectionX = s_hcal_section_ironx[s];
+        const LengthMm iron_sectionX = gsl::at(s_hcal_section_ironx,s);
         const double iron_halfX = 0.5 * gm(iron_sectionX);
 
-        const LengthMm steel_sectionX = 0.5 * (s_hcal_section_xy[s] - s_hcal_section_ironx[s]);
+        const LengthMm steel_sectionX = 0.5 * (gsl::at(s_hcal_section_xy,s) - gsl::at(s_hcal_section_ironx,s));
         const double steel_halfX = 0.5 * gm(steel_sectionX);  // one of each side of the iron
                                                               // section
 
-        const LengthMm iron_sectionY = s_hcal_section_irony[s];
+        const LengthMm iron_sectionY = gsl::at(s_hcal_section_irony,s);
         const double iron_halfY = 0.5 * gm(iron_sectionY);
-        const LengthMm sectionXY = s_hcal_section_xy[s];
+        const LengthMm sectionXY = gsl::at(s_hcal_section_xy,s);
         const double halfXY = 0.5 * gm(sectionXY);
         // Fibre-plane air envelope is one fibre diameter larger than the section
         // so the staggered sub-layer is fully contained.
@@ -375,9 +375,9 @@ void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* i
         const std::string sTag = std::string(kBase) + "/hcal/S" + std::to_string(s);
 
         // Per-section shared log volumes (reused across all 14 layers).
-        auto* ironLog = new GeoLogVol(
+        const auto* ironLog = new GeoLogVol(
             sTag + "/Fe", new GeoBox(iron_halfX, iron_halfY, 0.5 * gm(s_hcal_iron)), iron);
-        auto* steelLog =
+        const auto* steelLog =
             new GeoLogVol(sTag + "/steel_support",
                           new GeoBox(steel_halfX, iron_halfY, 0.5 * gm(s_hcal_iron)), steel);
         auto const* fibreEnvLog =
