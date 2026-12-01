@@ -130,8 +130,13 @@ GeoPhysVol* TrackersFactory::build() {
         containerPhys->add(new GeoIdentifierTag(i));
         containerPhys->add(new GeoTransform(stationTrf));
         containerPhys->add(stationPhys);
-        // Published for tracking: ACTS's GeoModel plugin turns each station
-        // into one measurement surface.
+        // Published for tracking. This is a first step that matches Trout's
+        // current tracking geometry (ShipSoft/Trout#71), where ACTS's GeoModel
+        // plugin turns each station box into one plane surface. Straw-level
+        // tracking needs a StrawSurface per tube instead; the plan is to
+        // publish the sub-layers under nested keys
+        // (<station>/view_<v>/sublayer_<l>) and let the reader walk down to the
+        // shared straws, so these station keys stay valid.
         publish(descriptor().name, stationName, stationPhys);
     }
 
