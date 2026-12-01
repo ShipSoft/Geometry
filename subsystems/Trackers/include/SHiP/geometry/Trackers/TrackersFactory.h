@@ -6,10 +6,11 @@
 #include "SHiP/geometry/SubsystemDescriptor.h"
 #include "SHiP/geometry/Units.h"
 
+#include <GeoModelKernel/GeoFullPhysVol.h>
+
 #include <array>
 #include <string>
 
-class GeoFullPhysVol;
 class GeoPhysVol;
 
 namespace SHiP::geometry {
