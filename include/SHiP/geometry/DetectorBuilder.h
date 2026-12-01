@@ -17,6 +17,11 @@ class DetectorBuilder {
 
     /**
      * @brief Build the complete SHiP detector geometry
+     *
+     * Subsystems publish volumes for readers such as ACTS into the
+     * PublishingScope open on this thread, if any; to write those into a .db,
+     * open one around this call (see Publishing.h).
+     *
      * @return Pointer to the world physical volume
      */
     [[nodiscard]] GeoPhysVol* build();
