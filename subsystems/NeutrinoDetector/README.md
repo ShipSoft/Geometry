@@ -24,7 +24,9 @@ the beam (upstream -> downstream):
   scintillating-fibre plane, and a polystyrene tile grid (50 x 50 x 29 mm tiles).
   The HCAL is magnetised: its field comes from the muon-shield field map, so a
   realistic simulation of it needs the field-map placement from the field_maps
-  repository.
+  repository. The magnetised iron has the same Y-iron size in the three sections (60, 60, 60 cm),
+  but the X-iron size increases with each section (40, 50, 60 cm). The remaining part is replaced by
+  steel support, two-halves along x, each size (10,5,0 cm).
 
 Like the calorimeter and straw tracker, all elements are `GeoPhysVol` with
 hierarchical `/SHiP/neutrino_detector/...` names that reuse shared `GeoLogVol`s;
@@ -65,6 +67,7 @@ placement, `hcal/S{s}_L{l}/FibreX`, one level up the touchable history.
  |- mgc/L{0..9}/{W,Si_Station}          10 W + 10 Si-Station
  |- hcal/S{0..2}_L{0..13}/
        |- Fe                            iron absorber
+       |- steel_support                 steel support along x in the first two sections
        |- FibreX, FibreY (air envelopes)
        |     \- 0.25 mm polystyrene fibres, 2 staggered sub-layers
        \- tile_{c}_{r}                  tile grid (12x12 / 12x12 / 12x12)
@@ -97,6 +100,7 @@ containers, siblings in the world, do not overlap (`Layout.h`, `kCutOuts`).
 | Tungsten    | 19.3 g/cm3  | Target absorber plates               |
 | Silicon     | 2.33 g/cm3  | Target X/Y planes, timing, MGC pads  |
 | Iron        | 7.87 g/cm3  | HCAL absorber plates                 |
+| Steel       | 7.99 g/cm3  | HCAL steel support                   |
 | Polystyrene | 1.05 g/cm3  | HCAL fibres and tiles                |
 | PVT         | 1.032 g/cm3 | Veto bars                            |
 | Air         | 1.29 mg/cm3 | Container and fibre-plane envelopes  |
