@@ -31,7 +31,7 @@ extra-args = [
 # eigen-abi-devel is needed for the same GeoModel CMake config reason
 # documented in the release recipe.
 [package.host-dependencies]
-geomodel-core = "*"
+geomodel-core = ">=6.33"
 sqlite = "*"
 mp-units = "2.5.*"
 eigen-abi-devel = "*"
@@ -44,9 +44,9 @@ make = "*"
 ninja = "*"
 git = "*"
 sqlite = "*"
-geomodel-core = ">=6.22"
+geomodel-core = ">=6.33"
 # gm2gdml and gmclash, for the gdml task and the OverlapCheck test.
-geomodel-fullsimlight = ">=6.22"
+geomodel-fullsimlight = ">=6.33"
 # Pinned so that the Geant4 version only changes on purpose. GeoModel's
 # Geant4 packages are published once per Geant4 version, and the solver has
 # no reason to prefer the newest one, so without this pin a lock update can
