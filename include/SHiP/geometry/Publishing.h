@@ -40,6 +40,11 @@ class Publishers {
  *
  * Scopes nest: the innermost one receives the volumes, and the outer one is
  * restored on destruction.
+ *
+ * Anything that writes a .db must open one around the geometry build, on the
+ * thread that builds it, and pass Publishers::all() to
+ * WriteGeoModel::saveToDB; otherwise the published tables are silently
+ * missing from the file (validate_geometry catches this for the trackers).
  */
 class PublishingScope {
    public:
