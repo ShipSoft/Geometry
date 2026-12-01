@@ -358,16 +358,17 @@ void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* i
 
     for (int s = 0; s < s_hcal_n_sections; ++s) {
         // iron increases only in section X
-        const LengthMm iron_sectionX = gsl::at(s_hcal_section_ironx,s);
+        const LengthMm iron_sectionX = gsl::at(s_hcal_section_ironx, s);
         const double iron_halfX = 0.5 * gm(iron_sectionX);
 
-        const LengthMm steel_sectionX = 0.5 * (gsl::at(s_hcal_section_xy,s) - gsl::at(s_hcal_section_ironx,s));
+        const LengthMm steel_sectionX =
+            0.5 * (gsl::at(s_hcal_section_xy, s) - gsl::at(s_hcal_section_ironx, s));
         const double steel_halfX = 0.5 * gm(steel_sectionX);  // one of each side of the iron
                                                               // section
 
-        const LengthMm iron_sectionY = gsl::at(s_hcal_section_irony,s);
+        const LengthMm iron_sectionY = gsl::at(s_hcal_section_irony, s);
         const double iron_halfY = 0.5 * gm(iron_sectionY);
-        const LengthMm sectionXY = gsl::at(s_hcal_section_xy,s);
+        const LengthMm sectionXY = gsl::at(s_hcal_section_xy, s);
         const double halfXY = 0.5 * gm(sectionXY);
         // Fibre-plane air envelope is one fibre diameter larger than the section
         // so the staggered sub-layer is fully contained.
