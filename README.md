@@ -62,7 +62,7 @@ milestone lands.)
 
 - CMake 3.16 or later
 - C++23 compiler (CI builds with the GCC pinned in `pixi.toml`)
-- GeoModel libraries (GeoModelCore, GeoModelIO) version 6.22+
+- GeoModel libraries (GeoModelCore, GeoModelIO) version 6.33+
 - Catch2 3 (tests only; configure with `-DBUILD_TESTING=OFF` to skip them)
 
 ### Build Instructions
@@ -190,6 +190,37 @@ To add a new material, edit `src/Materials.cpp`:
 1. Add elements in `createElements()` if not already present
 2. Add the material in `createMaterials()` with composition and density
 3. Call `material->lock()` after defining the composition
+
+### Published volumes
+
+Volumes that readers need to find without walking the tree are published:
+a factory calls `publish(system, key, volume)` (from
+`include/SHiP/geometry/Publishing.h`) on a `GeoFullPhysVol`. `build_geometry`
+writes them into the .db as GeoModel's `PublishedFullPhysVols_<system>`
+tables, which ACTS's GeoModel plugin reads. At present the four tracker
+stations are published under `Trackers`, keyed by their names
+(`/SHiP/trackers/station_<n>`).
+
+`publish()` only records into an open `PublishingScope` on the same thread and
+does nothing otherwise, so building the geometry for simulation needs no setup.
+Any tool that writes a .db must therefore open a scope around the build, on the
+building thread, and hand the publishers to `saveToDB`:
+
+```cpp
+SHiP::geometry::Publishers publishers;
+GeoPhysVol* world = nullptr;
+{
+    const SHiP::geometry::PublishingScope scope{publishers};
+    world = SHiP::geometry::DetectorBuilder{}.build();
+}
+GeoModelIO::WriteGeoModel writer{db};
+world->exec(&writer);
+auto published = publishers.all();
+writer.saveToDB(published);
+```
+
+`validate_geometry` fails if the tracker stations are in the tree but not
+published.
 
 ## Adding or Modifying a Subsystem
 
