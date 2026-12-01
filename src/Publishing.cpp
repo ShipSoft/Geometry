@@ -5,8 +5,6 @@
 
 #include "LinkSubsystems.h"
 
-#include <GeoModelKernel/GeoVFullPhysVol.h>
-
 #include <memory>
 #include <string>
 #include <vector>

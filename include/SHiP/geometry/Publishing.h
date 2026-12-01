@@ -4,13 +4,12 @@
 #pragma once
 
 #include <GeoModelKernel/GeoPublisher.h>
+#include <GeoModelKernel/GeoVFullPhysVol.h>
 
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
-
-class GeoVFullPhysVol;
 
 namespace SHiP::geometry {
 
