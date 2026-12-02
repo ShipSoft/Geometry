@@ -86,8 +86,8 @@ constexpr auto s_hcal_layer =
 constexpr int s_hcal_n_sections = 3;
 constexpr int s_hcal_n_layers = 14;
 constexpr LengthMm s_hcal_section_xy[s_hcal_n_sections] = {600.0 * mm, 600.0 * mm, 600.0 * mm};
-constexpr LengthMm s_hcal_section_ironx[s_hcal_n_sections] = {400.0 * mm, 500.0 * mm, 600.0 * mm};
-constexpr LengthMm s_hcal_section_irony[s_hcal_n_sections] = {600.0 * mm, 600.0 * mm, 600.0 * mm};
+constexpr LengthMm s_hcal_section_iron_x[s_hcal_n_sections] = {400.0 * mm, 500.0 * mm, 600.0 * mm};
+constexpr LengthMm s_hcal_section_iron_y[s_hcal_n_sections] = {600.0 * mm, 600.0 * mm, 600.0 * mm};
 
 // Longitudinal layout (upstream → downstream), laid out back from the
 // container's downstream end, so the HCAL ends on it (and on M6's downstream
@@ -280,10 +280,10 @@ void buildMGC(GeoVPhysVol* mother, const GeoMaterial* tungsten, const GeoMateria
 /// orientation in Geant4 too, rather than once per plane. The fibres are named
 /// `{sTag}/FibreX` (or `FibreY`); the layer comes from the envelope's placement.
 GeoPhysVol* makeFibrePlane(const GeoLogVol* envLog, const GeoPhysVol* fibrePhys, bool isX,
-                           LengthMm sectionXY, const std::string& sTag) {
+                           LengthMm section_XY, const std::string& sTag) {
     const LengthMm r = 0.5 * s_hcal_fibre_diameter;
     const LengthMm d = s_hcal_fibre_diameter;
-    const LengthMm halfXY = 0.5 * sectionXY;
+    const LengthMm halfXY = 0.5 * section_XY;
     const LengthMm envHalfZ = s_hcal_fibre_sublayers * r;  // 0.25 mm
 
     const std::string fibreName = sTag + (isX ? "/FibreX" : "/FibreY");
@@ -358,21 +358,21 @@ void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* i
 
     for (int s = 0; s < s_hcal_n_sections; ++s) {
         // iron increases only in section X
-        const LengthMm iron_sectionX = gsl::at(s_hcal_section_ironx, s);
-        const double iron_halfX = 0.5 * gm(iron_sectionX);
+        const LengthMm iron_section_X = gsl::at(s_hcal_section_iron_x, s);
+        const double iron_halfX = 0.5 * gm(iron_section_X);
 
-        const LengthMm steel_sectionX =
-            0.5 * (gsl::at(s_hcal_section_xy, s) - gsl::at(s_hcal_section_ironx, s));
-        const double steel_halfX = 0.5 * gm(steel_sectionX);  // one of each side of the iron
-                                                              // section
+        const LengthMm steel_section_X =
+            0.5 * (gsl::at(s_hcal_section_xy, s) - gsl::at(s_hcal_section_iron_x, s));
+        const double steel_halfX = 0.5 * gm(steel_section_X);  // one of each side of the iron
+                                                               // section
 
-        const LengthMm iron_sectionY = gsl::at(s_hcal_section_irony, s);
-        const double iron_halfY = 0.5 * gm(iron_sectionY);
-        const LengthMm sectionXY = gsl::at(s_hcal_section_xy, s);
-        const double halfXY = 0.5 * gm(sectionXY);
+        const LengthMm iron_section_Y = gsl::at(s_hcal_section_iron_y, s);
+        const double iron_halfY = 0.5 * gm(iron_section_Y);
+        const LengthMm section_XY = gsl::at(s_hcal_section_xy, s);
+        const double halfXY = 0.5 * gm(section_XY);
         // Fibre-plane air envelope is one fibre diameter larger than the section
         // so the staggered sub-layer is fully contained.
-        const double envHalfXY = gm(0.5 * sectionXY + s_hcal_fibre_diameter);
+        const double envHalfXY = gm(0.5 * section_XY + s_hcal_fibre_diameter);
         const std::string sTag = std::string(kBase) + "/hcal/S" + std::to_string(s);
 
         // Per-section shared log volumes (reused across all 14 layers).
@@ -388,22 +388,23 @@ void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* i
         // One shared fibre physical volume placed by every plane in this section.
         auto* fibrePhys = new GeoPhysVol(fibreLog);
         // One filled plane per orientation, placed in every layer of this section.
-        auto* planeX = makeFibrePlane(fibreEnvLog, fibrePhys, /*isX=*/true, sectionXY, sTag);
-        auto* planeY = makeFibrePlane(fibreEnvLog, fibrePhys, /*isX=*/false, sectionXY, sTag);
+        auto* planeX = makeFibrePlane(fibreEnvLog, fibrePhys, /*isX=*/true, section_XY, sTag);
+        auto* planeY = makeFibrePlane(fibreEnvLog, fibrePhys, /*isX=*/false, section_XY, sTag);
 
-        const int nTiles = static_cast<int>(std::lround(units::ratio(sectionXY / s_hcal_tile_xy)));
+        const int nTiles = static_cast<int>(std::lround(units::ratio(section_XY / s_hcal_tile_xy)));
         const LengthMm tileHalf = 0.5 * s_hcal_tile_xy;
 
         for (int l = 0; l < s_hcal_n_layers; ++l) {
             const std::string lTag = sTag + "_L" + std::to_string(l);
 
             placeChild(mother, ironLog, lTag + "/Fe", l, 0.0 * mm, 0.0 * mm, z + 0.5 * s_hcal_iron);
-            if (steel_sectionX > 0.0 * mm) {
+            if (steel_section_X > 0.0 * mm) {
                 placeChild(mother, steelLog, lTag + "/steel_support", l,
-                           -0.5 * (iron_sectionX + steel_sectionX), 0.0 * mm,
+                           -0.5 * (iron_section_X + steel_section_X), 0.0 * mm,
                            z + 0.5 * s_hcal_iron);
                 placeChild(mother, steelLog, lTag + "/steel_support", l,
-                           0.5 * (iron_sectionX + steel_sectionX), 0.0 * mm, z + 0.5 * s_hcal_iron);
+                           0.5 * (iron_section_X + steel_section_X), 0.0 * mm,
+                           z + 0.5 * s_hcal_iron);
             }
             z += s_hcal_iron;
             placeFibrePlane(mother, planeX, /*isX=*/true, z, lTag);
@@ -413,9 +414,9 @@ void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* i
 
             const LengthMm tileZc = z + 0.5 * s_hcal_tile_thickness;
             for (int row = 0; row < nTiles; ++row) {
-                const LengthMm y = -0.5 * sectionXY + tileHalf + row * s_hcal_tile_xy;
+                const LengthMm y = -0.5 * section_XY + tileHalf + row * s_hcal_tile_xy;
                 for (int col = 0; col < nTiles; ++col) {
-                    const LengthMm x = -0.5 * sectionXY + tileHalf + col * s_hcal_tile_xy;
+                    const LengthMm x = -0.5 * section_XY + tileHalf + col * s_hcal_tile_xy;
                     const std::string name =
                         lTag + "/tile_" + std::to_string(col) + "_" + std::to_string(row);
                     placeChild(mother, tileLog, name, tileId++, x, y, tileZc);
