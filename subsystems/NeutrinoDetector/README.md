@@ -100,7 +100,7 @@ containers, siblings in the world, do not overlap (`Layout.h`, `kCutOuts`).
 | Tungsten    | 19.3 g/cm3  | Target absorber plates               |
 | Silicon     | 2.33 g/cm3  | Target X/Y planes, timing, MGC pads  |
 | Iron        | 7.87 g/cm3  | HCAL absorber plates                 |
-| Steel       | 7.99 g/cm3  | HCAL steel support                   |
+| Steel316L   | 7.99 g/cm3  | HCAL steel support                   |
 | Polystyrene | 1.05 g/cm3  | HCAL fibres and tiles                |
 | PVT         | 1.032 g/cm3 | Veto bars                            |
 | Air         | 1.29 mg/cm3 | Container and fibre-plane envelopes  |
