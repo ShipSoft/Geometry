@@ -24,9 +24,9 @@ the beam (upstream -> downstream):
   scintillating-fibre plane, and a polystyrene tile grid (50 x 50 x 29 mm tiles).
   The HCAL is magnetised: its field comes from the muon-shield field map, so a
   realistic simulation of it needs the field-map placement from the field_maps
-  repository. The magnetised iron has the same Y-iron size in the three sections (60, 60, 60 cm),
-  but the X-iron size increases with each section (40, 50, 60 cm). The remaining part is replaced by
-  steel support, two-halves along x, each size (10,5,0 cm).
+  repository. The iron is 60 cm high in all three sections,
+  but its width grows from section to section (40, 50 and 60 cm). In the first two sections,
+  steel supports fill the remaining width on either side (10 cm and 5 cm each)
 
 Like the calorimeter and straw tracker, all elements are `GeoPhysVol` with
 hierarchical `/SHiP/neutrino_detector/...` names that reuse shared `GeoLogVol`s;
