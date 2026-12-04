@@ -384,7 +384,7 @@ void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* i
         // Per-section shared log volumes (reused across all 14 layers).
         const auto* ironLog = new GeoLogVol(
             sTag + "/Fe", new GeoBox(iron_halfX, iron_halfY, 0.5 * gm(s_hcal_iron)), iron);
-        GeoLogVol* steelLog = nullptr;
+        const GeoLogVol* steelLog = nullptr;
         if (steel_section_X > 0.0 * mm) {
             steelLog =
                 new GeoLogVol(sTag + "/steel_support",
@@ -411,7 +411,7 @@ void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* i
                 placeChild(mother, steelLog, lTag + "/steel_support", 2 * l,
                            -0.5 * (iron_section_X + steel_section_X), 0.0 * mm,
                            z + 0.5 * s_hcal_iron);
-                placeChild(mother, steelLog, lTag + "/steel_support", 2 * l + 1,
+                placeChild(mother, steelLog, lTag + "/steel_support", (2 * l) + 1,
                            0.5 * (iron_section_X + steel_section_X), 0.0 * mm,
                            z + 0.5 * s_hcal_iron);
             }
