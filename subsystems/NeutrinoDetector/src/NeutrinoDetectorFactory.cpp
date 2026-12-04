@@ -399,10 +399,10 @@ void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* i
 
             placeChild(mother, ironLog, lTag + "/Fe", l, 0.0 * mm, 0.0 * mm, z + 0.5 * s_hcal_iron);
             if (steel_section_X > 0.0 * mm) {
-                placeChild(mother, steelLog, lTag + "/steel_support", l,
+                placeChild(mother, steelLog, lTag + "/steel_support", 2*l,
                            -0.5 * (iron_section_X + steel_section_X), 0.0 * mm,
                            z + 0.5 * s_hcal_iron);
-                placeChild(mother, steelLog, lTag + "/steel_support", l,
+                placeChild(mother, steelLog, lTag + "/steel_support", 2*l+1,
                            0.5 * (iron_section_X + steel_section_X), 0.0 * mm,
                            z + 0.5 * s_hcal_iron);
             }
