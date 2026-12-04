@@ -361,13 +361,12 @@ void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* i
         const LengthMm iron_section_X = gsl::at(s_hcal_section_iron_x, s);
         const double iron_halfX = 0.5 * gm(iron_section_X);
 
-        const LengthMm steel_section_X =
-            0.5 * (gsl::at(s_hcal_section_xy, s) - gsl::at(s_hcal_section_iron_x, s));
+        const LengthMm section_XY = gsl::at(s_hcal_section_xy, s);
+        const LengthMm steel_section_X = 0.5 * (section_XY - iron_section_X);
         const double steel_halfX = 0.5 * gm(steel_section_X);
 
-        const LengthMm iron_section_Y = gsl::at(s_hcal_section_xy, s);
+        const LengthMm iron_section_Y = section_XY;
         const double iron_halfY = 0.5 * gm(iron_section_Y);
-        const LengthMm section_XY = gsl::at(s_hcal_section_xy, s);
         const double halfXY = 0.5 * gm(section_XY);
         // Fibre-plane air envelope is one fibre diameter larger than the section
         // so the staggered sub-layer is fully contained.
@@ -377,10 +376,11 @@ void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* i
         // Per-section shared log volumes (reused across all 14 layers).
         const auto* ironLog = new GeoLogVol(
             sTag + "/Fe", new GeoBox(iron_halfX, iron_halfY, 0.5 * gm(s_hcal_iron)), iron);
-        GeoLogVol *steelLog;
+        GeoLogVol* steelLog;
         if (steel_section_X > 0.0 * mm) {
-         steelLog = new GeoLogVol(sTag + "/steel_support",
-                          new GeoBox(steel_halfX, iron_halfY, 0.5 * gm(s_hcal_iron)), steel);
+            steelLog =
+                new GeoLogVol(sTag + "/steel_support",
+                              new GeoBox(steel_halfX, iron_halfY, 0.5 * gm(s_hcal_iron)), steel);
         }
         auto const* fibreEnvLog =
             new GeoLogVol(sTag + "/Fibre_ENV", new GeoBox(envHalfXY, envHalfXY, gm(envHalfZ)), air);
@@ -400,10 +400,10 @@ void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* i
 
             placeChild(mother, ironLog, lTag + "/Fe", l, 0.0 * mm, 0.0 * mm, z + 0.5 * s_hcal_iron);
             if (steel_section_X > 0.0 * mm) {
-                placeChild(mother, steelLog, lTag + "/steel_support", 2*l,
+                placeChild(mother, steelLog, lTag + "/steel_support", 2 * l,
                            -0.5 * (iron_section_X + steel_section_X), 0.0 * mm,
                            z + 0.5 * s_hcal_iron);
-                placeChild(mother, steelLog, lTag + "/steel_support", 2*l+1,
+                placeChild(mother, steelLog, lTag + "/steel_support", 2 * l + 1,
                            0.5 * (iron_section_X + steel_section_X), 0.0 * mm,
                            z + 0.5 * s_hcal_iron);
             }
