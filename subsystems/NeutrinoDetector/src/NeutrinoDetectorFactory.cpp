@@ -87,7 +87,6 @@ constexpr int s_hcal_n_sections = 3;
 constexpr int s_hcal_n_layers = 14;
 constexpr LengthMm s_hcal_section_xy[s_hcal_n_sections] = {600.0 * mm, 600.0 * mm, 600.0 * mm};
 constexpr LengthMm s_hcal_section_iron_x[s_hcal_n_sections] = {400.0 * mm, 500.0 * mm, 600.0 * mm};
-constexpr LengthMm s_hcal_section_iron_y[s_hcal_n_sections] = {600.0 * mm, 600.0 * mm, 600.0 * mm};
 
 // Longitudinal layout (upstream → downstream), laid out back from the
 // container's downstream end, so the HCAL ends on it (and on M6's downstream
@@ -357,16 +356,16 @@ void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* i
     int tileId = 0;
 
     for (int s = 0; s < s_hcal_n_sections; ++s) {
-        // iron increases only in section X
+        // iron gets wider in x from one section to the next,
+        // and steel fixes the rest on the section on both sides
         const LengthMm iron_section_X = gsl::at(s_hcal_section_iron_x, s);
         const double iron_halfX = 0.5 * gm(iron_section_X);
 
         const LengthMm steel_section_X =
             0.5 * (gsl::at(s_hcal_section_xy, s) - gsl::at(s_hcal_section_iron_x, s));
-        const double steel_halfX = 0.5 * gm(steel_section_X);  // one of each side of the iron
-                                                               // section
+        const double steel_halfX = 0.5 * gm(steel_section_X);
 
-        const LengthMm iron_section_Y = gsl::at(s_hcal_section_iron_y, s);
+        const LengthMm iron_section_Y = gsl::at(s_hcal_section_xy, s);
         const double iron_halfY = 0.5 * gm(iron_section_Y);
         const LengthMm section_XY = gsl::at(s_hcal_section_xy, s);
         const double halfXY = 0.5 * gm(section_XY);
@@ -378,9 +377,11 @@ void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* i
         // Per-section shared log volumes (reused across all 14 layers).
         const auto* ironLog = new GeoLogVol(
             sTag + "/Fe", new GeoBox(iron_halfX, iron_halfY, 0.5 * gm(s_hcal_iron)), iron);
-        const auto* steelLog =
-            new GeoLogVol(sTag + "/steel_support",
+        GeoLogVol *steelLog;
+        if (steel_section_X > 0.0 * mm) {
+         steelLog = new GeoLogVol(sTag + "/steel_support",
                           new GeoBox(steel_halfX, iron_halfY, 0.5 * gm(s_hcal_iron)), steel);
+        }
         auto const* fibreEnvLog =
             new GeoLogVol(sTag + "/Fibre_ENV", new GeoBox(envHalfXY, envHalfXY, gm(envHalfZ)), air);
         const auto* fibreLog =
