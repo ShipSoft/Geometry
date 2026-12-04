@@ -165,7 +165,15 @@ constexpr bool hcalSectionsTileExactly() {
 }
 static_assert(hcalSectionsTileExactly(),
               "every HCAL section must hold a whole number of tiles and of fibres");
-
+constexpr bool hcalIronFitsSections() {
+    for (int s = 0; s < s_hcal_n_sections; ++s) {
+        if (gsl::at(s_hcal_section_iron_x, s) > gsl::at(s_hcal_section_xy, s)) {
+            return false;
+        }
+    }
+    return true;
+}
+static_assert(hcalIronFitsSections(), "an HCAL iron plate is wider than its section");
 /// Place one shared log volume as a child with a per-instance name, copy id,
 /// and position.
 void placeChild(GeoVPhysVol* mother, const GeoLogVol* log, const std::string& name, int id,
@@ -376,7 +384,7 @@ void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* i
         // Per-section shared log volumes (reused across all 14 layers).
         const auto* ironLog = new GeoLogVol(
             sTag + "/Fe", new GeoBox(iron_halfX, iron_halfY, 0.5 * gm(s_hcal_iron)), iron);
-        GeoLogVol* steelLog;
+        GeoLogVol* steelLog = nullptr;
         if (steel_section_X > 0.0 * mm) {
             steelLog =
                 new GeoLogVol(sTag + "/steel_support",
