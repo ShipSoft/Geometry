@@ -3,8 +3,8 @@ message: If you use this software, please cite it as below.
 title: SHiP Geometry
 version: 0.3.0
 date-released: "2026-10-20"
-url: https://github.com/ShipSoft/Geometry
-repository-code: https://github.com/ShipSoft/Geometry
+url: https://github.com/ShipSoft/Timber
+repository-code: https://github.com/ShipSoft/Timber
 type: software
 license: LGPL-3.0-or-later
 authors:

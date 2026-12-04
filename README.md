@@ -1,6 +1,6 @@
 # SHiP Geometry
 
-[![Build and Test](https://github.com/ShipSoft/Geometry/actions/workflows/build-test.yml/badge.svg)](https://github.com/ShipSoft/Geometry/actions/workflows/build-test.yml)
+[![Build and Test](https://github.com/ShipSoft/Timber/actions/workflows/build-test.yml/badge.svg)](https://github.com/ShipSoft/Timber/actions/workflows/build-test.yml)
 
 This repository contains the SHiP experiment geometry implementation using GeoModel.
 
@@ -8,7 +8,7 @@ The SHiP geometry is described using GeoModel and is used by the simulation and 
 
 ## Documentation
 
-An [automatic class reference](https://shipsoft.github.io/Geometry/) is built using Doxygen from comments in the C++ code.
+An [automatic class reference](https://shipsoft.github.io/Timber/) is built using Doxygen from comments in the C++ code.
 
 ## Coordinate System
 
@@ -218,7 +218,7 @@ To add a new material, edit `src/Materials.cpp`:
 ## Structure
 
 ```text
-geometry/
+timber/
 ├── include/SHiP/geometry/  # Public headers (DetectorBuilder, Materials, SubsystemRegistry)
 ├── src/                     # Core implementation
 ├── subsystems/              # Detector subsystem factories
