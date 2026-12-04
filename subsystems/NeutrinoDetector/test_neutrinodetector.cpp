@@ -23,7 +23,7 @@ using SHiP::geometry::Materials;
 //   MGC     10 layers × (W + Si-Station)                   =   20
 //   HCAL    Σ_section 14 × (Fe + FibreX + FibreY + tiles) +
 //             S0 14×(3+12²)=2058, S1 14×(3+12²)=2058, S2 14×(3+12²)=2058 = 6174
-//           + 2 sections of steel supports along x, each side (14*2 + 2*14)= 56
+//           + steel supports: 2 sections × 14 layers × 2 sides = 56
 //                                                            ------
 //                                                             6634
 TEST_CASE("NeutrinoDetectorChildCount", "[neutrinodetector]") {
