@@ -31,8 +31,8 @@ The Cavern subsystem defines the world volume and the surrounding rock mass with
 
 ### Layout reference
 
-The cavities follow the integration layout SPSXXSHIP0002 version 2026-0.1
-(EDMS 3287817 v1.1). Their cross-sections and the end wall are the inner
+The cavities follow the integration layout SPSXXSHIP0002 version 2026-2
+(EDMS 3287817 v2). Their cross-sections and the end wall are the inner
 concrete surfaces of the civil-engineering solid in the CAD model
 ST1967028_01 behind that drawing, sectioned across the beam.
 
@@ -77,11 +77,12 @@ Simplifications:
 
 - [x] C++ implementation
 - [x] Cavity positions and cross-sections checked against the integration
-      layout 2026-0.1 and its CAD model
+      layout 2026-2 and its CAD model
 - [ ] Material properties review
 
 ## TODO
 
-- Confirm the pits with the civil-engineering drawings; the CAD model has none
+- Confirm the pits with the civil-engineering drawings; the CAD model has none.
+  Layout 2026-2 shows the spectrometer-magnet pit channels again (detail G).
 - Review the rock material: concrete simplified to O/Si/Ca, while molasse
   would be the physical choice for muon transport through the rock

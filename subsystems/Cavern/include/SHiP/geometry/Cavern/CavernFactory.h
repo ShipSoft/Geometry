@@ -45,7 +45,7 @@ class CavernFactory {
     //
     // Inner concrete surfaces of the civil-engineering solid in the CAD model
     // ST1967028_01, which underlies the integration layout SPSXXSHIP0002
-    // version 2026-0.1 (EDMS 3287817 v1.1), sectioned across the beam:
+    // version 2026-2 (EDMS 3287817 v2), sectioned across the beam:
     //  - TCC8: floor 1.703 m below the beam, walls at x = -3.587 m and
     //    +6.413 m, flat ceiling at y = 5.761 m. Upstream of z = 6.2 m the
     //    tunnel is arched instead; the arch is not modelled. The floor ends

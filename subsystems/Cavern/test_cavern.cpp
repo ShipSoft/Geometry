@@ -29,7 +29,7 @@ TEST_CASE("CavernWorldVolume", "[cavern]") {
 
 // Probe the rock at points in the global frame (mm, origin at the target
 // front face). The reference values are those of the integration layout
-// SPSXXSHIP0002 version 2026-0.1 (EDMS 3287817 v1.1) and its CAD model
+// SPSXXSHIP0002 version 2026-2 (EDMS 3287817 v2) and its CAD model
 // ST1967028_01, not the factory's
 // constants, so the test compares the code with the drawing.
 TEST_CASE("CavernCavities", "[cavern]") {

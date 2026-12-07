@@ -34,7 +34,7 @@ struct MuonShieldMagnet {
  * shield magnets M1-M7.
  *
  * Solid-block approximation of the FairShip TRY_2026 shield (integration
- * layout 2026-0.1): the hadron stopper and each magnet are one solid iron box
+ * layout 2026-2): the hadron stopper and each magnet are one solid iron box
  * of the magnet's outer size, as FairShip builds them. The apertures and yoke
  * shapes are not modelled (#125), and neither is the field, which comes from
  * the field map.

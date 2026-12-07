@@ -6,7 +6,7 @@ suppression.
 ## Description
 
 The MuonShield subsystem holds the magnetised hadron stopper and magnets M1-M7
-of the FairShip TRY_2026 shield (integration layout 2026-0.1). The stopper and
+of the FairShip TRY_2026 shield (integration layout 2026-2). The stopper and
 each magnet are one solid iron box of the magnet's outer size, as FairShip
 builds them. The apertures and yoke shapes are not modelled (#125). The field
 is not modelled either: it comes from the field map.
