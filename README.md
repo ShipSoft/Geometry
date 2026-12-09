@@ -8,7 +8,8 @@ The SHiP geometry is described using GeoModel and is used by the simulation and 
 
 ## Documentation
 
-An [automatic class reference](https://shipsoft.github.io/Geometry/) is built using Doxygen from comments in the C++ code.
+- User documentation is on the [Geometry page](https://shipsoft.github.io/Documentation/geometry/) of the SHiP software documentation.
+- An [automatic class reference](https://shipsoft.github.io/Geometry/) is built using Doxygen from comments in the C++ code.
 
 ## Coordinate System
 
