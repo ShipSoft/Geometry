@@ -406,7 +406,7 @@ void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* i
             const std::string lTag = sTag + "_L" + std::to_string(l);
 
             placeChild(mother, ironLog, lTag + "/Fe", l, 0.0 * mm, 0.0 * mm, z + 0.5 * s_hcal_iron);
-            if (steel_section_X > 0.0 * mm) {
+            if (steelLog != nullptr) {
                 placeChild(mother, steelLog, lTag + "/steel_support", 2 * l,
                            -0.5 * (iron_section_X + steel_section_X), 0.0 * mm,
                            z + 0.5 * s_hcal_iron);
