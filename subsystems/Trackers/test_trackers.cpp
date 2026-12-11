@@ -151,8 +151,14 @@ TEST_CASE("TrackersPublishesStations", "[trackers]") {
         CHECK(it->second == findChild(tc, station));
     }
 
-    // A build without the Publishers leaves it alone (a publish into it would
-    // also throw on the reused keys; see test_publishing).
+    // A build without the Publishers leaves it alone.
     (void)TrackersFactory(materials).build();
     CHECK(publisher.getPublishedFPV().size() == TrackersFactory::s_nStations);
+
+    // A second build into it is rejected (the keys are taken) and changes
+    // nothing: the stations still point into the first tree.
+    CHECK_THROWS(TrackersFactory(materials).build(publishers));
+    REQUIRE(publisher.getPublishedFPV().size() == TrackersFactory::s_nStations);
+    CHECK(publisher.getPublishedFPV().at("/SHiP/trackers/station_1") ==
+          findChild(tc, "/SHiP/trackers/station_1"));
 }

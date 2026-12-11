@@ -25,6 +25,7 @@
 #include <GeoGenericFunctions/Variable.h>
 #include <cmath>
 #include <string>
+#include <utility>
 
 namespace SHiP::geometry {
 
@@ -122,6 +123,9 @@ GeoPhysVol* TrackersFactory::build(Publishers& publishers) {
     const std::array<units::LengthMm, s_nStations> stationZ = {s_station1Z, s_station2Z,
                                                                s_station3Z, s_station4Z};
 
+    // Published into the caller's publishers only once the tree is complete
+    // (see the end of this function).
+    Publishers staged;
     for (int i = 0; i < s_nStations; ++i) {
         GeoFullPhysVol* stationPhys = buildStation(i);
 
@@ -142,7 +146,7 @@ GeoPhysVol* TrackersFactory::build(Publishers& publishers) {
         // publish the sub-layers under nested keys
         // (<station>/view_<v>/sublayer_<l>) and let the reader walk down to the
         // shared straws, so these station keys stay valid.
-        publishers.publish(descriptor().name, stationName, *stationPhys);
+        staged.publish(descriptor().name, stationName, *stationPhys);
     }
 
     // Inert tracker-magnet marker, in the gap between station 2 and the
@@ -156,6 +160,15 @@ GeoPhysVol* TrackersFactory::build(Publishers& publishers) {
         containerPhys->add(trackerMagnet);
     }
 
+    try {
+        publishers.merge(std::move(staged));
+    } catch (...) {
+        // A key is already taken in the caller's publishers, which merge()
+        // left unchanged. Nobody holds the container yet, so unref() deletes
+        // it with the stations.
+        containerPhys->unref();
+        throw;
+    }
     return containerPhys;
 }
 

@@ -17,7 +17,6 @@
 // the positions their descriptors declare, unless --standalone is given, which
 // builds exactly one subsystem on its own at the origin.
 
-#include "SHiP/geometry/DetectorBuilder.h"
 #include "SHiP/geometry/Publishing.h"
 #include "SHiP/geometry/SubsystemRegistry.h"
 #include "SHiP/geometry/WritePublished.h"
@@ -161,8 +160,7 @@ int main(int argc, char* argv[]) {
             }
         } else if (names.empty()) {
             // Default: the complete detector.
-            SHiP::geometry::DetectorBuilder builder;
-            geometry = builder.build(publishers);
+            geometry = SHiP::geometry::assembleGeometry(publishers);
             label = "full SHiP geometry";
             if (outputFile.empty()) {
                 outputFile = "ship_geometry.db";
