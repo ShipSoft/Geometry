@@ -15,13 +15,4 @@ namespace SHiP::geometry::detail {
  */
 void linkSubsystems();
 
-/**
- * @brief Reference Publishing.cpp from linkSubsystems(), so a static link keeps it.
- *
- * Does nothing. Subsystems call publish() but do not link ship_geometry, and an
- * executable that only builds the detector never names it either; without this
- * a static link would leave publish() undefined.
- */
-void linkPublishing();
-
 }  // namespace SHiP::geometry::detail

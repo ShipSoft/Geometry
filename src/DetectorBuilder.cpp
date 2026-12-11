@@ -13,6 +13,7 @@
 #include "SHiP/geometry/Layout.h"
 #include "SHiP/geometry/Materials.h"
 #include "SHiP/geometry/Placement.h"
+#include "SHiP/geometry/Publishing.h"
 #include "SHiP/geometry/SubsystemRegistry.h"
 
 #include <GeoModelKernel/GeoDefinitions.h>
@@ -23,7 +24,7 @@
 #include <string>
 #include <vector>
 namespace SHiP::geometry {
-GeoPhysVol* assembleGeometry(const std::vector<std::string>& only) {
+GeoPhysVol* assembleGeometry(Publishers& publishers, const std::vector<std::string>& only) {
     detail::linkSubsystems();
     auto& reg = registry();
     // Validate any requested names up front, so a typo fails clearly rather
@@ -74,7 +75,7 @@ GeoPhysVol* assembleGeometry(const std::vector<std::string>& only) {
     // Everything that can be checked without building has passed, so only now
     // define the materials and build.
     Materials materials;
-    GeoVPhysVol* built = worldInfo->build(materials);
+    GeoVPhysVol* built = worldInfo->build(materials, publishers);
     auto* world = dynamic_cast<GeoPhysVol*>(built);
     if (!world) {
         // unref() on a fresh volume (refcount 0) deletes it.
@@ -87,7 +88,7 @@ GeoPhysVol* assembleGeometry(const std::vector<std::string>& only) {
     try {
         for (const SubsystemInfo* info : placed) {
             const SubsystemDescriptor& d = info->desc;
-            GeoVPhysVol* volume = info->build(materials);
+            GeoVPhysVol* volume = info->build(materials, publishers);
             if (!volume) {
                 throw std::runtime_error("Subsystem '" + std::string(d.name) +
                                          "' built a null volume.");
@@ -102,7 +103,11 @@ GeoPhysVol* assembleGeometry(const std::vector<std::string>& only) {
     }
     return world;
 }
-GeoVPhysVol* buildSubsystem(const std::string& name) {
+GeoPhysVol* assembleGeometry(const std::vector<std::string>& only) {
+    Publishers discarded;
+    return assembleGeometry(discarded, only);
+}
+GeoVPhysVol* buildSubsystem(const std::string& name, Publishers& publishers) {
     detail::linkSubsystems();
     auto& reg = registry();
     const auto it = reg.find(name);
@@ -110,7 +115,11 @@ GeoVPhysVol* buildSubsystem(const std::string& name) {
         throw UnknownSubsystem(name);
     }
     Materials materials;
-    return it->second.build(materials);
+    return it->second.build(materials, publishers);
+}
+GeoVPhysVol* buildSubsystem(const std::string& name) {
+    Publishers discarded;
+    return buildSubsystem(name, discarded);
 }
 std::vector<std::string> subsystemNames() {
     detail::linkSubsystems();
@@ -125,5 +134,8 @@ DetectorBuilder::DetectorBuilder() = default;
 DetectorBuilder::~DetectorBuilder() = default;
 GeoPhysVol* DetectorBuilder::build() {
     return assembleGeometry();
+}
+GeoPhysVol* DetectorBuilder::build(Publishers& publishers) {
+    return assembleGeometry(publishers);
 }
 }  // namespace SHiP::geometry
