@@ -415,7 +415,7 @@ static_assert(fitsEnvelopeXY(kCalorimeter, detail::kCalorimeterRegion),
 inline constexpr auto kNeutrinoDetectorEarlyStart = 3461.0 * detail::mm;  // 3460 mm
 inline constexpr auto kUpstreamTaggerExcessX = 1450.0 * detail::mm;
 inline constexpr auto kUpstreamTaggerExcessY = 1600.0 * detail::mm;
-inline constexpr auto kTimingDetectorEarlyStart = 168.0 * detail::mm;
+inline constexpr auto kTimingDetectorEarlyStart = 148.0 * detail::mm;
 // The SND follows FairShip's TRY_2026 shield (in M5 and M6), while the EDMS
 // envelope still follows the WARM layout, 3.46 m further downstream.
 static_assert(!fitsEnvelopeZ(kNeutrinoDetector, envelopes::kNeutrinoDetector),
