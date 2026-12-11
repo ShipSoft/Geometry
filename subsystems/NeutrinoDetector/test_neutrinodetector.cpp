@@ -83,9 +83,23 @@ TEST_CASE("HCalSteelSupports", "[neutrinodetector]") {
     REQUIRE(snd);
 
     std::map<std::string, std::vector<double>> supportX;  // per layer
+    std::map<std::string, std::vector<double>> iron_dX;   // per layer
+
     for (unsigned c = 0; c < snd->getNChildVols(); ++c) {
         const PVConstLink child = snd->getChildVol(c);
         const GeoLogVol* log = child->getLogVol();
+        if (log->getName().ends_with("/Fe")) {
+            const GeoBox* ironbox = dynamic_cast<const GeoBox*>(log->getShape());
+            const double dx = ironbox->getXHalfLength();
+            // compare with expected value per each section
+            if (log->getName().contains("S0"))
+                CHECK(dx == Catch::Approx(200.));
+            else if (log->getName().contains("S1"))
+                CHECK(dx == Catch::Approx(250.));
+            else
+                CHECK(dx == Catch::Approx(300.));
+        }
+
         if (!log->getName().ends_with("/steel_support")) {
             continue;
         }
