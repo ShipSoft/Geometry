@@ -68,7 +68,11 @@ class GeometryValidator {
         if (!isValid()) {
             return false;
         }
-        if (!hasLogVol("/SHiP/trackers/station_1")) {
+        bool anyStation = false;
+        for (int i = 1; i <= kTrackerStations; ++i) {
+            anyStation = anyStation || hasLogVol(stationKey(i));
+        }
+        if (!anyStation) {
             std::cout << "Tracker stations not built; nothing to check" << '\n';
             return true;
         }
@@ -79,7 +83,7 @@ class GeometryValidator {
         }
         bool ok = true;
         for (int i = 1; i <= kTrackerStations; ++i) {
-            const std::string key = "/SHiP/trackers/station_" + std::to_string(i);
+            const std::string key = stationKey(i);
             if (hasRow("SELECT 1 FROM " + table + " WHERE key = ?", key)) {
                 std::cout << "✓ " << key << " published" << '\n';
             } else {
@@ -92,6 +96,9 @@ class GeometryValidator {
 
    private:
     static constexpr int kTrackerStations = 4;
+
+    // The name, and the published key, of tracker station @p i (1-based).
+    static std::string stationKey(int i) { return "/SHiP/trackers/station_" + std::to_string(i); }
 
     // Prepare @p sql into @p stmt. sqlite3 is given the length, so @p sql need
     // not be null-terminated.
