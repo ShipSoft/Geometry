@@ -57,7 +57,7 @@ class Publishers {
      * merge it once the build has succeeded, so a failed build leaves the
      * caller's publishers as they were, with no pointers into a freed tree.
      */
-    void merge(Publishers&& staged) {
+    void merge(Publishers staged) {
         // Check every key first, so that a conflict changes nothing.
         for (const auto& [name, publisher] : staged.m_publishers) {
             const auto existing = m_publishers.find(name);
@@ -79,7 +79,6 @@ class Publishers {
                 target.publishNode(volume, key);
             }
         }
-        staged.m_publishers.clear();
     }
 
     /// The publisher for @p name, created on first use.
