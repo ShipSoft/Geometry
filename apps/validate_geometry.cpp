@@ -4,6 +4,7 @@
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <optional>
 #include <sqlite3.h>
 #include <string>
 #include <string_view>
@@ -61,16 +62,23 @@ class GeometryValidator {
      * published for ACTS. A .db written without passing a
      * SHiP::geometry::Publishers to the build and on to the writer has the
      * stations but not the table.
-     * Returns false if the table or any station key is missing.
+     * Returns false if the table or any station key is missing, or if a
+     * query fails.
      */
     [[nodiscard]] bool checkPublishedVolumes() {
         std::cout << '\n' << "--- Published Volumes Check ---" << '\n';
         if (!isValid()) {
             return false;
         }
+        // A failed query must not pass for "no stations", which would skip
+        // the check on a database that could not be read.
         bool anyStation = false;
         for (int i = 1; i <= kTrackerStations; ++i) {
-            anyStation = anyStation || hasLogVol(stationKey(i));
+            const std::optional<bool> found = hasLogVol(stationKey(i));
+            if (!found) {
+                return false;
+            }
+            anyStation = anyStation || *found;
         }
         if (!anyStation) {
             std::cout << "Tracker stations not built; nothing to check" << '\n';
@@ -84,7 +92,11 @@ class GeometryValidator {
         bool ok = true;
         for (int i = 1; i <= kTrackerStations; ++i) {
             const std::string key = stationKey(i);
-            if (hasRow("SELECT 1 FROM " + table + " WHERE key = ?", key)) {
+            const std::optional<bool> found =
+                hasRow("SELECT 1 FROM " + table + " WHERE key = ?", key);
+            if (!found) {
+                ok = false;
+            } else if (*found) {
                 std::cout << "✓ " << key << " published" << '\n';
             } else {
                 std::cout << "✗ " << key << " not published" << '\n';
@@ -113,17 +125,24 @@ class GeometryValidator {
                           SQLITE_TRANSIENT);
     }
 
-    bool hasLogVol(std::string_view name) {
+    std::optional<bool> hasLogVol(std::string_view name) {
         return hasRow("SELECT 1 FROM LogVols WHERE name = ?", name);
     }
 
-    // Whether @p sql, with @p value bound to its one parameter, returns a row.
-    bool hasRow(std::string_view sql, std::string_view value) {
+    // Whether @p sql, with @p value bound to its one parameter, returns a row;
+    // nullopt (after printing the error) if the query fails.
+    std::optional<bool> hasRow(std::string_view sql, std::string_view value) {
         sqlite3_stmt* stmt = nullptr;
-        bool found = false;
+        std::optional<bool> found;
         if (prepare(sql, &stmt)) {
             bindText(stmt, 1, value);
-            found = sqlite3_step(stmt) == SQLITE_ROW;
+            const int rc = sqlite3_step(stmt);
+            if (rc == SQLITE_ROW || rc == SQLITE_DONE) {
+                found = rc == SQLITE_ROW;
+            }
+        }
+        if (!found) {
+            std::cout << "✗ Query failed: " << sqlite3_errmsg(m_db) << '\n';
         }
         sqlite3_finalize(stmt);
         return found;
