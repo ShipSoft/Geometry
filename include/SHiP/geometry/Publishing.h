@@ -8,6 +8,7 @@
 
 #include <functional>
 #include <map>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 
@@ -45,6 +46,40 @@ class Publishers {
      */
     void publish(std::string_view system, std::string_view key, GeoVFullPhysVol& volume) {
         this->system(system).publishNode(&volume, std::string{key});
+    }
+
+    /**
+     * @brief Move everything published in @p staged into this object.
+     *
+     * Either every volume in @p staged is added or, if one of its keys is
+     * already taken here by another volume, nothing is and this throws
+     * std::invalid_argument. Builders publish into a fresh Publishers and
+     * merge it once the build has succeeded, so a failed build leaves the
+     * caller's publishers as they were, with no pointers into a freed tree.
+     */
+    void merge(Publishers&& staged) {
+        // Check every key first, so that a conflict changes nothing.
+        for (const auto& [name, publisher] : staged.m_publishers) {
+            const auto existing = m_publishers.find(name);
+            if (existing == m_publishers.end()) {
+                continue;
+            }
+            const auto taken = existing->second.getPublishedFPV();
+            for (const auto& [key, volume] : publisher.getPublishedFPV()) {
+                const auto found = taken.find(key);
+                if (found != taken.end() && found->second != volume) {
+                    throw std::invalid_argument("A different volume is already published in '" +
+                                                name + "' under this key");
+                }
+            }
+        }
+        for (const auto& [name, publisher] : staged.m_publishers) {
+            GeoPublisher& target = system(name);
+            for (const auto& [key, volume] : publisher.getPublishedFPV()) {
+                target.publishNode(volume, key);
+            }
+        }
+        staged.m_publishers.clear();
     }
 
     /// The publisher for @p name, created on first use.

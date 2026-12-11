@@ -14,7 +14,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <functional>
+#include <stdexcept>
 #include <string>
+#include <utility>
 
 using SHiP::geometry::Materials;
 using SHiP::geometry::Publishers;
@@ -141,4 +143,42 @@ TEST_CASE("RegistryPassesPublishers", "[publishing]") {
     // Without a Publishers, the build still works and publishes nowhere.
     const GeoIntrusivePtr<GeoVPhysVol> discarded{SHiP::geometry::buildSubsystem("PublishingStub")};
     CHECK(discarded);
+}
+
+// merge() adds everything or, on a key taken by another volume, nothing.
+TEST_CASE("MergeIsAllOrNothing", "[publishing]") {
+    const Materials materials;
+    const auto a = makeVolume(materials, "a");
+    const auto b = makeVolume(materials, "b");
+    const auto c = makeVolume(materials, "c");
+
+    Publishers target;
+    target.publish("Test", "a", *a);
+
+    Publishers conflicting;
+    conflicting.publish("Other", "c", *c);
+    conflicting.publish("Test", "a", *b);
+    CHECK_THROWS_AS(target.merge(std::move(conflicting)), std::invalid_argument);
+    CHECK(target.systems().size() == 1);
+    REQUIRE(target.system("Test").getPublishedFPV().size() == 1);
+    CHECK(target.system("Test").getPublishedFPV().begin()->second == a.get());
+
+    Publishers compatible;
+    compatible.publish("Test", "a", *a);
+    compatible.publish("Test", "b", *b);
+    CHECK_NOTHROW(target.merge(std::move(compatible)));
+    CHECK(target.system("Test").getPublishedFPV().size() == 2);
+}
+
+// A build whose key is already taken throws and leaves the caller's
+// publishers pointing at the volume that was there before.
+TEST_CASE("RegistryKeepsPublishersOnConflict", "[publishing]") {
+    Publishers publishers;
+    const GeoIntrusivePtr<GeoVPhysVol> first{
+        SHiP::geometry::buildSubsystem("PublishingStub", publishers)};
+    CHECK_THROWS_AS(SHiP::geometry::buildSubsystem("PublishingStub", publishers),
+                    std::invalid_argument);
+    const auto published = publishers.system("PublishingStub").getPublishedFPV();
+    REQUIRE(published.size() == 1);
+    CHECK(published.begin()->second == first.get());
 }
