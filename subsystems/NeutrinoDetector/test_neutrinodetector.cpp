@@ -10,6 +10,7 @@
 #include <GeoModelKernel/GeoPhysVol.h>
 #include <GeoModelKernel/GeoVPhysVol.h>
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <map>
 #include <set>
@@ -72,5 +73,33 @@ TEST_CASE("FibrePlanesSharedWithinSection", "[neutrinodetector]") {
             CHECK(plane->getIdOfChildVol(n / 2) == static_cast<int>(n / 2));
             CHECK(plane->getIdOfChildVol(n - 1) == static_cast<int>(n - 1));
         }
+    }
+}
+
+TEST_CASE("HCalSteelSupports", "[neutrinodetector]") {
+    Materials materials;
+    SHiP::geometry::NeutrinoDetectorFactory factory(materials);
+    const GeoIntrusivePtr<GeoPhysVol> snd{factory.build()};
+    REQUIRE(snd);
+
+    std::map<std::string, std::vector<double>> supportX;  // per layer
+    for (unsigned c = 0; c < snd->getNChildVols(); ++c) {
+        const PVConstLink child = snd->getChildVol(c);
+        const GeoLogVol* log = child->getLogVol();
+        if (!log->getName().ends_with("/steel_support")) {
+            continue;
+        }
+        CHECK(log->getMaterial()->getName() == "Steel316L");
+        supportX[snd->getNameOfChildVol(c)].push_back(snd->getXToChildVol(c).translation().x());
+    }
+    CHECK(supportX.size() == 2u * 14u);  // S0 and S1 layers only
+    for (auto& [name, xs] : supportX) {
+        INFO(name);
+        CHECK_FALSE(name.contains("/S2_"));
+        REQUIRE(xs.size() == 2);
+        std::ranges::sort(xs);
+        const double expected = name.contains("/S0_") ? 250.0 : 275.0;  // mm
+        CHECK(xs[0] == Catch::Approx(-expected));
+        CHECK(xs[1] == Catch::Approx(expected));
     }
 }
