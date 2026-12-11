@@ -194,29 +194,26 @@ To add a new material, edit `src/Materials.cpp`:
 ### Published volumes
 
 Volumes that readers need to find without walking the tree are published:
-a factory calls `publish(system, key, volume)` (from
+a factory that publishes provides `build(Publishers& publishers)` and calls
+`publishers.publish(system, key, volume)` (from
 `include/SHiP/geometry/Publishing.h`) on a `GeoFullPhysVol`. `build_geometry`
 writes them into the .db as GeoModel's `PublishedFullPhysVols_<system>`
 tables, which ACTS's GeoModel plugin reads. At present the four tracker
 stations are published under `Trackers`, keyed by their names
 (`/SHiP/trackers/station_<n>`).
 
-`publish()` only records into an open `PublishingScope` on the same thread and
-does nothing otherwise, so building the geometry for simulation needs no setup.
-Any tool that writes a .db must therefore open a scope around the build, on the
-building thread, and hand the publishers to `saveToDB`:
+The registry passes the caller's `Publishers` to every factory that takes one.
+The overloads without it (`DetectorBuilder::build()`, `assembleGeometry(only)`,
+`buildSubsystem(name)`) discard what is published, which is all that building
+the geometry for simulation needs. A tool that writes a .db passes its own and
+saves it with the tree (`include/SHiP/geometry/WritePublished.h`):
 
 ```cpp
 SHiP::geometry::Publishers publishers;
-GeoPhysVol* world = nullptr;
-{
-    const SHiP::geometry::PublishingScope scope{publishers};
-    world = SHiP::geometry::DetectorBuilder{}.build();
-}
+GeoPhysVol* world = SHiP::geometry::DetectorBuilder{}.build(publishers);
 GeoModelIO::WriteGeoModel writer{db};
 world->exec(&writer);
-auto published = publishers.all();
-writer.saveToDB(published);
+SHiP::geometry::savePublished(writer, publishers);
 ```
 
 `validate_geometry` fails if the tracker stations are in the tree but not

@@ -107,6 +107,11 @@ TrackersFactory::TrackersFactory(Materials& materials) : m_materials(materials) 
 // ── build ────────────────────────────────────────────────────────────────────
 
 GeoPhysVol* TrackersFactory::build() {
+    Publishers discarded;
+    return build(discarded);
+}
+
+GeoPhysVol* TrackersFactory::build(Publishers& publishers) {
     const GeoMaterial* air = m_materials.requireMaterial("Air");
 
     // Container volume spanning all 4 stations.
@@ -137,7 +142,7 @@ GeoPhysVol* TrackersFactory::build() {
         // publish the sub-layers under nested keys
         // (<station>/view_<v>/sublayer_<l>) and let the reader walk down to the
         // shared straws, so these station keys stay valid.
-        publish(descriptor().name, stationName, stationPhys);
+        publishers.publish(descriptor().name, stationName, *stationPhys);
     }
 
     // Inert tracker-magnet marker, in the gap between station 2 and the

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "SHiP/geometry/Publishing.h"
 #include "SHiP/geometry/SubsystemDescriptor.h"
 #include "SHiP/geometry/Units.h"
 
@@ -62,7 +63,17 @@ class TrackersFactory {
                 .isWorld = false};
     }
     /**
-     * @brief Build the Trackers geometry.
+     * @brief Build the Trackers geometry and publish the stations.
+     *
+     * Each station is published in @p publishers under its name
+     * ("/SHiP/trackers/station_<n>"), in the "Trackers" system.
+     *
+     * @return Pointer to the container volume holding all 4 stations.
+     */
+    [[nodiscard]] GeoPhysVol* build(Publishers& publishers);
+
+    /**
+     * @brief Build the Trackers geometry without publishing anything.
      * @return Pointer to the container volume holding all 4 stations.
      */
     [[nodiscard]] GeoPhysVol* build();

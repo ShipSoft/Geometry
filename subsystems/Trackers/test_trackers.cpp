@@ -129,32 +129,30 @@ TEST_CASE("TrackersHasTrackerMagnet", "[trackers]") {
           gm(TrackersFactory::s_trackerMagnetZ - TrackersFactory::s_containerCentreZ));
 }
 
-// Inside a PublishingScope, the factory publishes its four stations, keyed by
-// their names, under the "Trackers" system; outside one, it publishes nothing.
+// Given a Publishers, the factory publishes its four stations, keyed by their
+// names, under the "Trackers" system; build() without one publishes nothing.
 TEST_CASE("TrackersPublishesStations", "[trackers]") {
     Materials materials;
     SHiP::geometry::Publishers publishers;
-    const GeoVPhysVol* tc = nullptr;
-    {
-        const SHiP::geometry::PublishingScope scope{publishers};
-        tc = TrackersFactory(materials).build();
-    }
+    const GeoVPhysVol* tc = TrackersFactory(materials).build(publishers);
     REQUIRE(tc != nullptr);
-    const auto all = publishers.all();
-    REQUIRE(all.size() == 1);
-    CHECK(all.front()->getName() == "Trackers");
-    const auto published = all.front()->getPublishedFPV();
+    const auto& systems = publishers.systems();
+    REQUIRE(systems.size() == 1);
+    const auto& [name, publisher] = *systems.begin();
+    CHECK(name == "Trackers");
+    CHECK(publisher.getName() == "Trackers");
+    const auto published = publisher.getPublishedFPV();
     REQUIRE(published.size() == TrackersFactory::s_nStations);
     for (int i = 1; i <= TrackersFactory::s_nStations; ++i) {
-        const std::string name = "/SHiP/trackers/station_" + std::to_string(i);
-        INFO("station " << name);
-        const auto it = published.find(name);
+        const std::string station = "/SHiP/trackers/station_" + std::to_string(i);
+        INFO("station " << station);
+        const auto it = published.find(station);
         REQUIRE(it != published.end());
-        CHECK(it->second == findChild(tc, name));
+        CHECK(it->second == findChild(tc, station));
     }
 
-    // Out of scope, a second build leaves the publisher alone (a publish
-    // into it would also throw on the reused keys; see test_publishing).
+    // A build without the Publishers leaves it alone (a publish into it would
+    // also throw on the reused keys; see test_publishing).
     (void)TrackersFactory(materials).build();
-    CHECK(all.front()->getPublishedFPV().size() == TrackersFactory::s_nStations);
+    CHECK(publisher.getPublishedFPV().size() == TrackersFactory::s_nStations);
 }

@@ -14,7 +14,6 @@ namespace SHiP::geometry {
 namespace detail {
 
 void linkSubsystems() {
-    linkPublishing();
 @SHIP_ANCHOR_CALLS@}
 
 }  // namespace detail

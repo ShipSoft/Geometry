@@ -20,6 +20,7 @@
 #include "SHiP/geometry/DetectorBuilder.h"
 #include "SHiP/geometry/Publishing.h"
 #include "SHiP/geometry/SubsystemRegistry.h"
+#include "SHiP/geometry/WritePublished.h"
 
 #include <GeoModelDBManager/GMDBManager.h>
 #include <GeoModelKernel/GeoPhysVol.h>
@@ -150,11 +151,10 @@ int main(int argc, char* argv[]) {
     std::string label;
 
     try {
-        const SHiP::geometry::PublishingScope publishing{publishers};
         if (standalone) {
             // One subsystem by itself: no world, so it sits at the origin
             // rather than at its position in the detector.
-            geometry = SHiP::geometry::buildSubsystem(names[0]);
+            geometry = SHiP::geometry::buildSubsystem(names[0], publishers);
             label = names[0] + " (standalone)";
             if (outputFile.empty()) {
                 outputFile = names[0] + ".db";
@@ -162,7 +162,7 @@ int main(int argc, char* argv[]) {
         } else if (names.empty()) {
             // Default: the complete detector.
             SHiP::geometry::DetectorBuilder builder;
-            geometry = builder.build();
+            geometry = builder.build(publishers);
             label = "full SHiP geometry";
             if (outputFile.empty()) {
                 outputFile = "ship_geometry.db";
@@ -170,7 +170,7 @@ int main(int argc, char* argv[]) {
         } else {
             // A selection, assembled into the world at the placements the
             // subsystems declare (the world/cavern is always included).
-            geometry = SHiP::geometry::assembleGeometry(names);
+            geometry = SHiP::geometry::assembleGeometry(publishers, names);
             label = names.size() == 1
                         ? names[0] + " (in the world)"
                         : "selection (" + std::to_string(names.size()) + " subsystems)";
@@ -214,8 +214,7 @@ int main(int argc, char* argv[]) {
     GMDBManager db(outputFile);
     GeoModelIO::WriteGeoModel writer(db);
     geometry->exec(&writer);
-    auto published = publishers.all();
-    writer.saveToDB(published);
+    SHiP::geometry::savePublished(writer, publishers);
     spdlog::info("Done.");
     return 0;
 }
