@@ -3,26 +3,84 @@
 
 #include "SHiP/geometry/Materials.h"
 #include "SHiP/geometry/Publishing.h"
+#include "SHiP/geometry/SubsystemDescriptor.h"
+#include "SHiP/geometry/SubsystemRegistry.h"
 
 #include <GeoModelKernel/GeoBox.h>
 #include <GeoModelKernel/GeoFullPhysVol.h>
 #include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
+#include <GeoModelKernel/GeoVPhysVol.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <functional>
+#include <string>
 
 using SHiP::geometry::Materials;
-using SHiP::geometry::publish;
 using SHiP::geometry::Publishers;
-using SHiP::geometry::PublishingScope;
+using SHiP::geometry::SubsystemDescriptor;
 
 namespace {
 
-GeoIntrusivePtr<GeoFullPhysVol> makeVolume(const Materials& materials, const std::string& name) {
+// A fresh, unowned volume, as a factory's build() returns it.
+GeoFullPhysVol* newVolume(const Materials& materials, const std::string& name) {
     const auto* box = new GeoBox(1.0, 1.0, 1.0);
     const auto* log = new GeoLogVol(name, box, materials.requireMaterial("Air"));
-    return make_intrusive<GeoFullPhysVol>(log);
+    return new GeoFullPhysVol(log);
 }
+
+GeoIntrusivePtr<GeoFullPhysVol> makeVolume(const Materials& materials, const std::string& name) {
+    return GeoIntrusivePtr<GeoFullPhysVol>{newVolume(materials, name)};
+}
+
+// A factory that publishes its volume, for the registry to pass Publishers to.
+class PublishingStubFactory {
+   public:
+    explicit PublishingStubFactory(Materials& materials) : m_materials(materials) {}
+    static constexpr SubsystemDescriptor descriptor() {
+        return {.name = "PublishingStub",
+                .node = "/test/publishing_stub",
+                .id = 9001,
+                .x_mm = 0.0,
+                .y_mm = 0.0,
+                .z_mm = 0.0,
+                .isWorld = false};
+    }
+    GeoVPhysVol* build(Publishers& publishers) {
+        auto* volume = newVolume(m_materials.get(), descriptor().node);
+        publishers.publish(descriptor().name, descriptor().node, *volume);
+        return volume;
+    }
+
+   private:
+    std::reference_wrapper<Materials> m_materials;
+};
+
+// A factory with only build(), which the registry must still be able to call.
+class PlainStubFactory {
+   public:
+    explicit PlainStubFactory(Materials& materials) : m_materials(materials) {}
+    static constexpr SubsystemDescriptor descriptor() {
+        return {.name = "PlainStub",
+                .node = "/test/plain_stub",
+                .id = 9002,
+                .x_mm = 0.0,
+                .y_mm = 0.0,
+                .z_mm = 0.0,
+                .isWorld = false};
+    }
+    GeoVPhysVol* build() { return newVolume(m_materials.get(), descriptor().node); }
+
+   private:
+    std::reference_wrapper<Materials> m_materials;
+};
+
+// Registered the way REGISTER_SUBSYSTEM does it, minus the link anchor, which
+// a factory in the test itself does not need.
+[[maybe_unused]] const bool publishingStubRegistered = SHiP::geometry::registerSubsystem(
+    PublishingStubFactory::descriptor(), &SHiP::geometry::detail::buildWith<PublishingStubFactory>);
+[[maybe_unused]] const bool plainStubRegistered = SHiP::geometry::registerSubsystem(
+    PlainStubFactory::descriptor(), &SHiP::geometry::detail::buildWith<PlainStubFactory>);
 
 }  // namespace
 
@@ -35,45 +93,52 @@ TEST_CASE("PublishRejectsReusedKey", "[publishing]") {
     const auto second = makeVolume(materials, "second");
 
     Publishers publishers;
-    const PublishingScope scope{publishers};
-    publish("Test", "key", first);
+    publishers.publish("Test", "key", *first);
 
     // The same volume under the same key again is accepted and not duplicated.
-    CHECK_NOTHROW(publish("Test", "key", first));
+    CHECK_NOTHROW(publishers.publish("Test", "key", *first));
     // A different volume under a taken key is an error.
-    CHECK_THROWS(publish("Test", "key", second));
+    CHECK_THROWS(publishers.publish("Test", "key", *second));
 
     const auto published = publishers.system("Test").getPublishedFPV();
     REQUIRE(published.size() == 1);
     CHECK(published.begin()->second == first.get());
 }
 
-// Without a scope publish() records nothing; nested scopes route to the
-// innermost one and restore the outer one when they close.
-TEST_CASE("PublishingScopeRouting", "[publishing]") {
+// Each system gets its own publisher, named after it, in name order.
+TEST_CASE("PublishersPerSystem", "[publishing]") {
     const Materials materials;
     const auto a = makeVolume(materials, "a");
     const auto b = makeVolume(materials, "b");
-    const auto c = makeVolume(materials, "c");
 
-    Publishers outer;
-    Publishers inner;
-    publish("Test", "unscoped", a);
-    {
-        const PublishingScope outerScope{outer};
-        {
-            const PublishingScope innerScope{inner};
-            publish("Test", "inner", b);
-        }
-        publish("Test", "outer", c);
-    }
+    Publishers publishers;
+    publishers.publish("Zeta", "a", *a);
+    publishers.publish("Alpha", "b", *b);
 
-    CHECK(outer.all().size() == 1);
-    CHECK(inner.all().size() == 1);
-    const auto outerPublished = outer.system("Test").getPublishedFPV();
-    const auto innerPublished = inner.system("Test").getPublishedFPV();
-    REQUIRE(outerPublished.size() == 1);
-    REQUIRE(innerPublished.size() == 1);
-    CHECK(outerPublished.begin()->second == c.get());
-    CHECK(innerPublished.begin()->second == b.get());
+    const auto& systems = publishers.systems();
+    REQUIRE(systems.size() == 2);
+    CHECK(systems.begin()->first == "Alpha");
+    CHECK(systems.begin()->second.getName() == "Alpha");
+    CHECK(systems.rbegin()->second.getName() == "Zeta");
+}
+
+// The registry hands the caller's Publishers to a factory that takes one, and
+// still builds a factory that does not.
+TEST_CASE("RegistryPassesPublishers", "[publishing]") {
+    Publishers publishers;
+    const GeoIntrusivePtr<GeoVPhysVol> volume{
+        SHiP::geometry::buildSubsystem("PublishingStub", publishers)};
+    REQUIRE(volume);
+    const auto published = publishers.system("PublishingStub").getPublishedFPV();
+    REQUIRE(published.size() == 1);
+    CHECK(published.begin()->second == volume.get());
+
+    const GeoIntrusivePtr<GeoVPhysVol> plain{
+        SHiP::geometry::buildSubsystem("PlainStub", publishers)};
+    CHECK(plain);
+    CHECK(publishers.systems().size() == 1);
+
+    // Without a Publishers, the build still works and publishes nowhere.
+    const GeoIntrusivePtr<GeoVPhysVol> discarded{SHiP::geometry::buildSubsystem("PublishingStub")};
+    CHECK(discarded);
 }

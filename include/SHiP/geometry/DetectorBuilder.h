@@ -3,7 +3,9 @@
 
 #pragma once
 
-class GeoPhysVol;
+#include "SHiP/geometry/Publishing.h"
+
+#include <GeoModelKernel/GeoPhysVol.h>
 
 namespace SHiP::geometry {
 
@@ -18,13 +20,21 @@ class DetectorBuilder {
     /**
      * @brief Build the complete SHiP detector geometry
      *
-     * Subsystems publish volumes for readers such as ACTS into the
-     * PublishingScope open on this thread, if any; to write those into a .db,
-     * open one around this call (see Publishing.h).
+     * Whatever the subsystems publish is discarded; use build(Publishers&) to
+     * write the published volumes into a .db.
      *
      * @return Pointer to the world physical volume
      */
     [[nodiscard]] GeoPhysVol* build();
+
+    /**
+     * @brief Build the complete SHiP detector geometry, collecting the volumes
+     * that subsystems publish for readers such as ACTS (see Publishing.h).
+     *
+     * @param publishers Receives the published volumes.
+     * @return Pointer to the world physical volume
+     */
+    [[nodiscard]] GeoPhysVol* build(Publishers& publishers);
 };
 
 }  // namespace SHiP::geometry
