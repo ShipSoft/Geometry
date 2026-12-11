@@ -3,7 +3,7 @@
 
 #pragma once
 
-class GeoPhysVol;
+#include <GeoModelKernel/GeoPhysVol.h>
 
 namespace SHiP::geometry {
 
@@ -17,6 +17,10 @@ class DetectorBuilder {
 
     /**
      * @brief Build the complete SHiP detector geometry
+     *
+     * Whatever the subsystems publish is discarded; use
+     * assembleGeometry(Publishers&) to write the published volumes into a .db.
+     *
      * @return Pointer to the world physical volume
      */
     [[nodiscard]] GeoPhysVol* build();

@@ -63,7 +63,7 @@ milestone lands.)
 
 - CMake 3.16 or later
 - C++23 compiler (CI builds with the GCC pinned in `pixi.toml`)
-- GeoModel libraries (GeoModelCore, GeoModelIO) version 6.22+
+- GeoModel libraries (GeoModelCore, GeoModelIO) version 6.33+
 - Catch2 3 (tests only; configure with `-DBUILD_TESTING=OFF` to skip them)
 
 ### Build Instructions
@@ -191,6 +191,36 @@ To add a new material, edit `src/Materials.cpp`:
 1. Add elements in `createElements()` if not already present
 2. Add the material in `createMaterials()` with composition and density
 3. Call `material->lock()` after defining the composition
+
+### Published volumes
+
+Volumes that readers need to find without walking the tree are published:
+a factory that publishes provides `build(Publishers& publishers)` and calls
+`publishers.publish(system, key, volume)` (from
+`include/SHiP/geometry/Publishing.h`) on a `GeoFullPhysVol`. `build_geometry`
+writes them into the .db as GeoModel's `PublishedFullPhysVols_<system>`
+tables, which ACTS's GeoModel plugin reads. At present the four tracker
+stations are published under `Trackers`, keyed by their names
+(`/SHiP/trackers/station_<n>`).
+
+The registry passes a `Publishers` to every factory that takes one, and adds
+what they publish to the caller's only once the whole build has succeeded; if
+it fails, or a key is already taken, the caller's `Publishers` is unchanged.
+The overloads without it (`DetectorBuilder::build()`, `assembleGeometry(only)`,
+`buildSubsystem(name)`) discard what is published, which is all that building
+the geometry for simulation needs. A tool that writes a .db passes its own and
+saves it with the tree (`include/SHiP/geometry/WritePublished.h`):
+
+```cpp
+SHiP::geometry::Publishers publishers;
+GeoPhysVol* world = SHiP::geometry::assembleGeometry(publishers);
+GeoModelIO::WriteGeoModel writer{db};
+world->exec(&writer);
+SHiP::geometry::savePublished(writer, publishers);
+```
+
+`validate_geometry` fails if the tracker stations are in the tree but not
+published.
 
 ## Adding or Modifying a Subsystem
 

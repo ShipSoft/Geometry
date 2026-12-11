@@ -106,7 +106,8 @@ class StubSubsystem {
              .y_mm = 0.0,
              .z_mm = z_mm,
              .isWorld = false},
-            [name](SHiP::geometry::Materials& materials) -> GeoVPhysVol* {
+            [name](SHiP::geometry::Materials& materials,
+                   SHiP::geometry::Publishers& /*publishers*/) -> GeoVPhysVol* {
                 const auto* box = new GeoBox(10.0, 10.0, 10.0);
                 const auto* log = new GeoLogVol(name, box, materials.getMaterial("Air"));
                 return new GeoPhysVol(log);

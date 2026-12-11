@@ -2,10 +2,12 @@
 // Copyright (C) CERN for the benefit of the SHiP Collaboration
 
 #include "SHiP/geometry/Materials.h"
+#include "SHiP/geometry/Publishing.h"
 #include "SHiP/geometry/Trackers/TrackersFactory.h"
 #include "SHiP/geometry/Units.h"
 
 #include <GeoModelKernel/GeoBox.h>
+#include <GeoModelKernel/GeoFullPhysVol.h>
 #include <GeoModelKernel/GeoLogVol.h>
 #include <GeoModelKernel/GeoPhysVol.h>
 #include <GeoModelKernel/GeoVPhysVol.h>
@@ -125,4 +127,38 @@ TEST_CASE("TrackersHasTrackerMagnet", "[trackers]") {
     CHECK(box->getZHalfLength() == gm(TrackersFactory::s_trackerMagnetHalfZ));
     CHECK(tc->getXToChildVol(*index).translation().z() ==
           gm(TrackersFactory::s_trackerMagnetZ - TrackersFactory::s_containerCentreZ));
+}
+
+// Given a Publishers, the factory publishes its four stations, keyed by their
+// names, under the "Trackers" system; build() without one publishes nothing.
+TEST_CASE("TrackersPublishesStations", "[trackers]") {
+    Materials materials;
+    SHiP::geometry::Publishers publishers;
+    const GeoVPhysVol* tc = TrackersFactory(materials).build(publishers);
+    REQUIRE(tc != nullptr);
+    const auto& systems = publishers.systems();
+    REQUIRE(systems.size() == 1);
+    const auto& [name, publisher] = *systems.begin();
+    CHECK(name == "Trackers");
+    CHECK(publisher.getName() == "Trackers");
+    const auto published = publisher.getPublishedFPV();
+    REQUIRE(published.size() == TrackersFactory::s_nStations);
+    for (int i = 1; i <= TrackersFactory::s_nStations; ++i) {
+        const std::string station = "/SHiP/trackers/station_" + std::to_string(i);
+        INFO("station " << station);
+        const auto it = published.find(station);
+        REQUIRE(it != published.end());
+        CHECK(it->second == findChild(tc, station));
+    }
+
+    // A build without the Publishers leaves it alone.
+    (void)TrackersFactory(materials).build();
+    CHECK(publisher.getPublishedFPV().size() == TrackersFactory::s_nStations);
+
+    // A second build into it is rejected (the keys are taken) and changes
+    // nothing: the stations still point into the first tree.
+    CHECK_THROWS(TrackersFactory(materials).build(publishers));
+    REQUIRE(publisher.getPublishedFPV().size() == TrackersFactory::s_nStations);
+    CHECK(publisher.getPublishedFPV().at("/SHiP/trackers/station_1") ==
+          findChild(tc, "/SHiP/trackers/station_1"));
 }

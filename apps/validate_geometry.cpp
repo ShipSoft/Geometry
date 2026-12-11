@@ -4,8 +4,10 @@
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <optional>
 #include <sqlite3.h>
 #include <string>
+#include <string_view>
 
 class GeometryValidator {
    private:
@@ -55,13 +57,103 @@ class GeometryValidator {
         std::cout << "- Custom GDML writer based on database content" << '\n';
     }
 
+    /**
+     * Check that the tracker stations, if they are in the tree, were also
+     * published for ACTS. A .db written without passing a
+     * SHiP::geometry::Publishers to the build and on to the writer has the
+     * stations but not the table.
+     * Returns false if the table or any station key is missing, or if a
+     * query fails.
+     */
+    [[nodiscard]] bool checkPublishedVolumes() {
+        std::cout << '\n' << "--- Published Volumes Check ---" << '\n';
+        if (!isValid()) {
+            return false;
+        }
+        // A failed query must not pass for "no stations", which would skip
+        // the check on a database that could not be read.
+        bool anyStation = false;
+        for (int i = 1; i <= kTrackerStations; ++i) {
+            const std::optional<bool> found = hasLogVol(stationKey(i));
+            if (!found) {
+                return false;
+            }
+            anyStation = anyStation || *found;
+        }
+        if (!anyStation) {
+            std::cout << "Tracker stations not built; nothing to check" << '\n';
+            return true;
+        }
+        const std::string table = "PublishedFullPhysVols_Trackers";
+        if (!tableExists("FullPhysVols") || !tableExists(table)) {
+            std::cout << "✗ Table " << table << " missing" << '\n';
+            return false;
+        }
+        bool ok = true;
+        for (int i = 1; i <= kTrackerStations; ++i) {
+            const std::string key = stationKey(i);
+            const std::optional<bool> found =
+                hasRow("SELECT 1 FROM " + table + " WHERE key = ?", key);
+            if (!found) {
+                ok = false;
+            } else if (*found) {
+                std::cout << "✓ " << key << " published" << '\n';
+            } else {
+                std::cout << "✗ " << key << " not published" << '\n';
+                ok = false;
+            }
+        }
+        return ok;
+    }
+
    private:
-    int countRecords(const std::string& tableName) {
-        const std::string sql = "SELECT COUNT(*) FROM " + tableName;
-        sqlite3_stmt* stmt;
+    static constexpr int kTrackerStations = 4;
+
+    // The name, and the published key, of tracker station @p i (1-based).
+    static std::string stationKey(int i) { return "/SHiP/trackers/station_" + std::to_string(i); }
+
+    // Prepare @p sql into @p stmt. sqlite3 is given the length, so @p sql need
+    // not be null-terminated.
+    bool prepare(std::string_view sql, sqlite3_stmt** stmt) {
+        return sqlite3_prepare_v2(m_db, sql.data(), static_cast<int>(sql.size()), stmt, nullptr) ==
+               SQLITE_OK;
+    }
+
+    // Bind @p value to parameter @p index of @p stmt; sqlite3 keeps a copy.
+    static void bindText(sqlite3_stmt* stmt, int index, std::string_view value) {
+        sqlite3_bind_text(stmt, index, value.data(), static_cast<int>(value.size()),
+                          SQLITE_TRANSIENT);
+    }
+
+    std::optional<bool> hasLogVol(std::string_view name) {
+        return hasRow("SELECT 1 FROM LogVols WHERE name = ?", name);
+    }
+
+    // Whether @p sql, with @p value bound to its one parameter, returns a row;
+    // nullopt (after printing the error) if the query fails.
+    std::optional<bool> hasRow(std::string_view sql, std::string_view value) {
+        sqlite3_stmt* stmt = nullptr;
+        std::optional<bool> found;
+        if (prepare(sql, &stmt)) {
+            bindText(stmt, 1, value);
+            const int rc = sqlite3_step(stmt);
+            if (rc == SQLITE_ROW || rc == SQLITE_DONE) {
+                found = rc == SQLITE_ROW;
+            }
+        }
+        if (!found) {
+            std::cout << "✗ Query failed: " << sqlite3_errmsg(m_db) << '\n';
+        }
+        sqlite3_finalize(stmt);
+        return found;
+    }
+
+    int countRecords(std::string_view tableName) {
+        const std::string sql = std::string{"SELECT COUNT(*) FROM "}.append(tableName);
+        sqlite3_stmt* stmt = nullptr;
         int count = 0;
 
-        if (sqlite3_prepare_v2(m_db, sql.c_str(), -1, &stmt, nullptr) == SQLITE_OK) {
+        if (prepare(sql, &stmt)) {
             if (sqlite3_step(stmt) == SQLITE_ROW) {
                 count = sqlite3_column_int(stmt, 0);
             }
@@ -70,13 +162,14 @@ class GeometryValidator {
         return count;
     }
 
-    bool tableExists(const std::string& tableName) {
-        const std::string sql = "SELECT name FROM sqlite_master WHERE type='table' AND name=?";
-        sqlite3_stmt* stmt;
+    bool tableExists(std::string_view tableName) {
+        constexpr std::string_view sql =
+            "SELECT name FROM sqlite_master WHERE type='table' AND name=?";
+        sqlite3_stmt* stmt = nullptr;
         bool exists = false;
 
-        if (sqlite3_prepare_v2(m_db, sql.c_str(), -1, &stmt, nullptr) == SQLITE_OK) {
-            sqlite3_bind_text(stmt, 1, tableName.c_str(), -1, SQLITE_STATIC);
+        if (prepare(sql, &stmt)) {
+            bindText(stmt, 1, tableName);
             if (sqlite3_step(stmt) == SQLITE_ROW) {
                 exists = true;
             }
@@ -121,7 +214,7 @@ class GeometryValidator {
             "SELECT id, name, shapeId, shapeType, materialId FROM LogVols LIMIT 10";
         sqlite3_stmt* stmt;
 
-        if (sqlite3_prepare_v2(m_db, sql.c_str(), -1, &stmt, nullptr) == SQLITE_OK) {
+        if (prepare(sql, &stmt)) {
             while (sqlite3_step(stmt) == SQLITE_ROW) {
                 const char* name = (const char*)sqlite3_column_text(stmt, 1);
                 const char* shapeType = (const char*)sqlite3_column_text(stmt, 3);
@@ -152,7 +245,7 @@ class GeometryValidator {
         const std::string sql = "SELECT id, name, density FROM Materials";
         sqlite3_stmt* stmt;
 
-        if (sqlite3_prepare_v2(m_db, sql.c_str(), -1, &stmt, nullptr) == SQLITE_OK) {
+        if (prepare(sql, &stmt)) {
             while (sqlite3_step(stmt) == SQLITE_ROW) {
                 const char* name = (const char*)sqlite3_column_text(stmt, 1);
                 const double density = sqlite3_column_double(stmt, 2);
@@ -184,7 +277,7 @@ class GeometryValidator {
             "ChildrenPositions LIMIT 5";
         sqlite3_stmt* stmt;
 
-        if (sqlite3_prepare_v2(m_db, sql.c_str(), -1, &stmt, nullptr) == SQLITE_OK) {
+        if (prepare(sql, &stmt)) {
             while (sqlite3_step(stmt) == SQLITE_ROW) {
                 const int parentId = sqlite3_column_int(stmt, 0);
                 const int childId = sqlite3_column_int(stmt, 2);
@@ -207,6 +300,10 @@ int main(int argc, char* argv[]) {
     try {
         GeometryValidator validator(dbFile);
         validator.validateGeometry();
+        if (!validator.checkPublishedVolumes()) {
+            std::cerr << "Error: published volumes are missing from " << dbFile << '\n';
+            return 1;
+        }
 
         std::cout << '\n';
         std::cout << "Note: For full GDML export, consider implementing a custom" << '\n';
