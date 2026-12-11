@@ -165,7 +165,7 @@ constexpr bool hcalSectionsTileExactly() {
 }
 static_assert(hcalSectionsTileExactly(),
               "every HCAL section must hold a whole number of tiles and of fibres");
-              
+
 constexpr bool hcalIronFitsSections() {
     for (int s = 0; s < s_hcal_n_sections; ++s) {
         if (gsl::at(s_hcal_section_iron_x, s) > gsl::at(s_hcal_section_xy, s)) {

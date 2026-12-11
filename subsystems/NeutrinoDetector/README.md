@@ -24,7 +24,7 @@ the beam (upstream -> downstream):
   scintillating-fibre plane, and a polystyrene tile grid (50 x 50 x 29 mm tiles).
   The HCAL is magnetised: its field comes from the muon-shield field map, so a
   realistic simulation of it needs the field-map placement from the field_maps
-  repository. The iron is 60 cm high in all three sections, but its width 
+  repository. The iron is 60 cm high in all three sections, but its width
   grows from section to section (40, 50 and 60 cm). In the first two sections,
   steel supports fill the remaining width on either side (10 cm and 5 cm each).
 
