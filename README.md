@@ -202,7 +202,9 @@ tables, which ACTS's GeoModel plugin reads. At present the four tracker
 stations are published under `Trackers`, keyed by their names
 (`/SHiP/trackers/station_<n>`).
 
-The registry passes the caller's `Publishers` to every factory that takes one.
+The registry passes a `Publishers` to every factory that takes one, and adds
+what they publish to the caller's only once the whole build has succeeded; if
+it fails, or a key is already taken, the caller's `Publishers` is unchanged.
 The overloads without it (`DetectorBuilder::build()`, `assembleGeometry(only)`,
 `buildSubsystem(name)`) discard what is published, which is all that building
 the geometry for simulation needs. A tool that writes a .db passes its own and
@@ -210,7 +212,7 @@ saves it with the tree (`include/SHiP/geometry/WritePublished.h`):
 
 ```cpp
 SHiP::geometry::Publishers publishers;
-GeoPhysVol* world = SHiP::geometry::DetectorBuilder{}.build(publishers);
+GeoPhysVol* world = SHiP::geometry::assembleGeometry(publishers);
 GeoModelIO::WriteGeoModel writer{db};
 world->exec(&writer);
 SHiP::geometry::savePublished(writer, publishers);
