@@ -102,7 +102,7 @@ The target_vacuum_box is placed in the cave at position:
 
 SHiP::geometry::Materials materials;
 SHiP::geometry::TargetFactory factory(materials);
-GeoPhysVol* target = factory.build();
+const auto target = factory.build();  // GeoIntrusivePtr<GeoPhysVol>; keep it
 ```
 
 ## References
