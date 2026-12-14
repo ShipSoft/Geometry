@@ -4,15 +4,14 @@
 #include "SHiP/geometry/TimingDetector/TimingDetectorFactory.h"
 
 #include "SHiP/geometry/Materials.h"
+#include "SHiP/geometry/Placement.h"
 #include "SHiP/geometry/SubsystemRegistry.h"
 
 #include <GeoModelKernel/GeoBox.h>
 #include <GeoModelKernel/GeoDefinitions.h>
-#include <GeoModelKernel/GeoIdentifierTag.h>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
-#include <GeoModelKernel/GeoNameTag.h>
 #include <GeoModelKernel/GeoPhysVol.h>
-#include <GeoModelKernel/GeoTransform.h>
 
 #include <array>
 #include <string>
@@ -81,20 +80,19 @@ static_assert(
 
 TimingDetectorFactory::TimingDetectorFactory(Materials& materials) : m_materials(materials) {}
 
-GeoPhysVol* TimingDetectorFactory::build() {
+GeoIntrusivePtr<GeoPhysVol> TimingDetectorFactory::build() {
     const auto air = m_materials.requireMaterial("Air");
     const auto scint = m_materials.requireMaterial("TimDetScint");
 
-    auto const* containerBox =
-        new GeoBox(gm(s_containerHalfX), gm(s_containerHalfY), gm(s_containerHalfZ));
-    const auto* containerLog = new GeoLogVol("/SHiP/timing_detector", containerBox, air);
-    auto* containerPhys = new GeoPhysVol(containerLog);
+    const auto containerBox =
+        make_intrusive<GeoBox>(gm(s_containerHalfX), gm(s_containerHalfY), gm(s_containerHalfZ));
+    const auto containerLog = make_intrusive<GeoLogVol>("/SHiP/timing_detector", containerBox, air);
+    const auto containerPhys = make_intrusive<GeoPhysVol>(containerLog);
 
     // One reusable bar logvol, shared across all placements (the GeoModel idiom
     // used by the calorimeter bar layers and the upstream-tagger tiles).
-    const auto* barLog =
-        new GeoLogVol("/SHiP/timing_detector/bar",
-                      new GeoBox(gm(s_barHalfX), gm(s_barHalfY), gm(s_barHalfZ)), scint);
+    const auto barBox = make_intrusive<GeoBox>(gm(s_barHalfX), gm(s_barHalfY), gm(s_barHalfZ));
+    const auto barLog = make_intrusive<GeoLogVol>("/SHiP/timing_detector/bar", barBox, scint);
 
     // 3 columns × 110 rows = 330 bars at the analytic positions of
     // barCentre(), which the header checks at compile time.
@@ -104,10 +102,8 @@ GeoPhysVol* TimingDetectorFactory::build() {
             const auto [x, y, z] = barCentre(ic, ir);
             const std::string name =
                 "/SHiP/timing_detector/bar_" + std::to_string(ic) + "_" + std::to_string(ir);
-            containerPhys->add(new GeoNameTag(name));
-            containerPhys->add(new GeoIdentifierTag(m_barCount));
-            containerPhys->add(new GeoTransform(GeoTrf::Translate3D(gm(x), gm(y), gm(z))));
-            containerPhys->add(new GeoPhysVol(barLog));
+            placeChild(*containerPhys, make_intrusive<GeoPhysVol>(barLog), name, m_barCount,
+                       GeoTrf::Translate3D(gm(x), gm(y), gm(z)));
             ++m_barCount;
         }
     }
