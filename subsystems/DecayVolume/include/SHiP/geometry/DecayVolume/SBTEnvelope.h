@@ -5,13 +5,14 @@
 
 #include "SHiP/geometry/DecayVolume/SBTConstants.h"
 
+#include <GeoModelKernel/GeoIntrusivePtr.h>
+#include <GeoModelKernel/GeoMaterial.h>
+#include <GeoModelKernel/GeoPhysVol.h>
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <span>
-
-class GeoMaterial;
-class GeoPhysVol;
 
 namespace SHiP::geometry::sbt {
 
@@ -303,7 +304,7 @@ constexpr HeliumSlabs heliumSlabs(const SBTParams& params = kSBT) {
  * an FMA; constant evaluation never contracts. It would look like a tidy-up
  * and would shift the helium by a ULP.
  */
-void buildHelium(GeoPhysVol* container, const GeoMaterial* helium,
+void buildHelium(GeoPhysVol& container, const GeoIntrusivePtr<const GeoMaterial>& helium,
                  std::span<const HeliumPiece> pieces = kHeliumPieces);
 
 }  // namespace SHiP::geometry::sbt

@@ -6,7 +6,8 @@
 #include "SHiP/geometry/SubsystemDescriptor.h"
 #include "SHiP/geometry/Units.h"
 
-class GeoPhysVol;
+#include <GeoModelKernel/GeoIntrusivePtr.h>
+#include <GeoModelKernel/GeoPhysVol.h>
 
 namespace SHiP::geometry {
 
@@ -50,7 +51,7 @@ class DecayVolumeFactory {
                 .isWorld = false};
     }
     /// Build the DecayVolume geometry; returns the air container.
-    [[nodiscard]] GeoPhysVol* build();
+    [[nodiscard]] GeoIntrusivePtr<GeoPhysVol> build();
 
    private:
     Materials& m_materials;
