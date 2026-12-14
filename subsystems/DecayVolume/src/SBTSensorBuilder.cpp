@@ -18,6 +18,7 @@
 
 #include <GeoModelKernel/GeoDefinitions.h>
 #include <GeoModelKernel/GeoFullPhysVol.h>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
 #include <GeoModelKernel/GeoMaterial.h>
 #include <GeoModelKernel/GeoNameTag.h>
@@ -26,6 +27,7 @@
 #include <GeoModelKernel/GeoTrap.h>
 
 #include <Eigen/Geometry>
+#include <array>
 #include <cmath>
 #include <numbers>
 #include <stdexcept>
@@ -52,18 +54,20 @@ void shearAngles(const GeoTrf::RotationMatrix3D& R, double worldXdrift, double w
 }
 
 // Forward declaration — defined below placeSideContainer.
-void placeContainerAndCells(GeoVPhysVol*, const GeoMaterial*, const GeoMaterial*,
-                            const std::string&, const GeoTrf::Transform3D&, double, double, double,
-                            double, double, double, const sbt::SBTParams&);
+void placeContainerAndCells(GeoVPhysVol&, const GeoIntrusivePtr<const GeoMaterial>&,
+                            const GeoIntrusivePtr<const GeoMaterial>&, const std::string&,
+                            const GeoTrf::Transform3D&, double, double, double, double, double,
+                            double, const sbt::SBTParams&);
 
 // placeSideContainer — walls and cells of one ±X face container, Z-split at
 // the column front-flange outer edge so the sensor outer face stays flush
 // with the column inner flange face at all z (near piece uses a flat outer
 // face; far piece resumes xHalf tracking).
-void placeSideContainer(GeoVPhysVol* mother, const GeoMaterial* alMat, const GeoMaterial* labMat,
-                        const std::string& name, double sgnX, double xHalf_lo, double xHalf_hi,
-                        double zLo_mm, double zHi_mm, double dy1, double dy2, double yCtr1,
-                        double yCtr2, const sbt::SBTParams& params) {
+void placeSideContainer(GeoVPhysVol& mother, const GeoIntrusivePtr<const GeoMaterial>& alMat,
+                        const GeoIntrusivePtr<const GeoMaterial>& labMat, const std::string& name,
+                        double sgnX, double xHalf_lo, double xHalf_hi, double zLo_mm, double zHi_mm,
+                        double dy1, double dy2, double yCtr1, double yCtr2,
+                        const sbt::SBTParams& params) {
     // Geometry rules live in SBTConstants.h (see "PLACEMENT PRIMITIVES" there)
     // so that SBTEnvelope can derive the helium from exactly the same
     // expressions.
@@ -90,7 +94,7 @@ void placeSideContainer(GeoVPhysVol* mother, const GeoMaterial* alMat, const Geo
         const double theta1 = std::atan2(shear1, 2.0 * dz1);
         const double phi1 = (dY1 >= 0.0) ? std::numbers::pi / 2.0 : -std::numbers::pi / 2.0;
 
-        const GeoTrf::Transform3D trf1 = GeoTrf::Translate3D(xCtr_flat, 0.5 * (yC1 + yC2), zMid1);
+        const GeoTrf::Translate3D trf1(xCtr_flat, 0.5 * (yC1 + yC2), zMid1);
 
         placeContainerAndCells(mother, alMat, labMat, name + "_P1", trf1, dz1, dy1, dy_split, dx,
                                theta1, phi1, params);
@@ -117,8 +121,7 @@ void placeSideContainer(GeoVPhysVol* mother, const GeoMaterial* alMat, const Geo
         const double theta2 = std::atan2(shear2, 2.0 * dz2);
         const double phi2 = std::atan2(dY2, dX2);
 
-        const GeoTrf::Transform3D trf2 =
-            GeoTrf::Translate3D(0.5 * (xCtr1_p2 + xCtr2_p2), 0.5 * (yC1 + yC2), zMid2);
+        const GeoTrf::Translate3D trf2(0.5 * (xCtr1_p2 + xCtr2_p2), 0.5 * (yC1 + yC2), zMid2);
 
         placeContainerAndCells(mother, alMat, labMat, name + "_P2", trf2, dz2, dy_split, dy2, dx,
                                theta2, phi2, params);
@@ -128,10 +131,11 @@ void placeSideContainer(GeoVPhysVol* mother, const GeoMaterial* alMat, const Geo
 // placeContainerAndCells — one container's nWalls aluminium walls and nCells
 // LAB cells as siblings in `mother`, stacked along local Z. The container's
 // (theta, phi) shear is applied per piece via a transverse centroid offset.
-void placeContainerAndCells(GeoVPhysVol* mother, const GeoMaterial* alMat,
-                            const GeoMaterial* labMat, const std::string& name,
-                            const GeoTrf::Transform3D& trf, double dz, double dy1, double dy2,
-                            double dx, double theta, double phi, const sbt::SBTParams& params) {
+void placeContainerAndCells(GeoVPhysVol& mother, const GeoIntrusivePtr<const GeoMaterial>& alMat,
+                            const GeoIntrusivePtr<const GeoMaterial>& labMat,
+                            const std::string& name, const GeoTrf::Transform3D& trf, double dz,
+                            double dy1, double dy2, double dx, double theta, double phi,
+                            const sbt::SBTParams& params) {
     const double wallT = gm(params.cellWallThickness);
     const int nCells = params.nCells;
     const int nWalls = sbt::nWalls(params);
@@ -166,16 +170,16 @@ void placeContainerAndCells(GeoVPhysVol* mother, const GeoMaterial* alMat,
 
         const std::string wname = name + "_W" + std::to_string(w);
 
-        const auto* shape =
-            new GeoTrap(wallHalf_z, theta, phi, dyw1, dx, dx, alp, dyw2, dx, dx, alp);
-        const auto* lv = new GeoLogVol(wname, shape, alMat);
-        auto* pv = new GeoPhysVol(lv);
+        const auto shape =
+            make_intrusive<GeoTrap>(wallHalf_z, theta, phi, dyw1, dx, dx, alp, dyw2, dx, dx, alp);
+        const auto lv = make_intrusive<GeoLogVol>(wname, shape, alMat);
+        const auto pv = make_intrusive<GeoPhysVol>(lv);
 
         const GeoTrf::Transform3D wallTrf = trf * shearOffset(z_ctr);
 
-        mother->add(new GeoNameTag(wname));
-        mother->add(new GeoTransform(wallTrf));
-        mother->add(pv);
+        mother.add(make_intrusive<GeoNameTag>(wname));
+        mother.add(make_intrusive<GeoTransform>(wallTrf));
+        mother.add(pv);
     }
 
     // ---- 6 LAB cells -------------------------------------------------------
@@ -189,24 +193,26 @@ void placeContainerAndCells(GeoVPhysVol* mother, const GeoMaterial* alMat,
 
         const std::string cname = name + "_C" + std::to_string(c);
 
-        const auto* shape =
-            new GeoTrap(cellHalf_z, theta, phi, dyc1, dx, dx, alp, dyc2, dx, dx, alp);
-        const auto* lv = new GeoLogVol(cname, shape, labMat);
-        auto* pv = new GeoFullPhysVol(lv);
+        const auto shape =
+            make_intrusive<GeoTrap>(cellHalf_z, theta, phi, dyc1, dx, dx, alp, dyc2, dx, dx, alp);
+        const auto lv = make_intrusive<GeoLogVol>(cname, shape, labMat);
+        const auto pv = make_intrusive<GeoFullPhysVol>(lv);
 
         const GeoTrf::Transform3D cellTrf = trf * shearOffset(z_ctr);
 
-        mother->add(new GeoNameTag(cname));
-        mother->add(new GeoTransform(cellTrf));
-        mother->add(pv);
+        mother.add(make_intrusive<GeoNameTag>(cname));
+        mother.add(make_intrusive<GeoTransform>(cellTrf));
+        mother.add(pv);
     }
 }
 
 }  // namespace
 
-void SBTSensorBuilder::build(GeoVPhysVol* mother, const GeoMaterial* alMat,
-                             const GeoMaterial* labMat, const std::string& tag,
-                             const sbt::SBTParams& params) {
+// Ported verbatim from the standalone builder; splitting it is out of scope here.
+// NOLINTNEXTLINE(readability-function-size)
+void SBTSensorBuilder::build(GeoVPhysVol& mother, const GeoIntrusivePtr<const GeoMaterial>& alMat,
+                             const GeoIntrusivePtr<const GeoMaterial>& labMat,
+                             const std::string& tag, const sbt::SBTParams& params) {
     if (!sbt::isWellFormed(params)) {
         throw std::invalid_argument("SBTSensorBuilder: malformed SBTParams");
     }
@@ -243,13 +249,15 @@ void SBTSensorBuilder::build(GeoVPhysVol* mother, const GeoMaterial* alMat,
         const double availLo = (yHalfAtZ(zLo_mm) - hBeamH);
         const double availHi = (yHalfAtZ(zHi_mm) - hBeamH);
 
-        const double dy1[4] = {availLo / 4.0, availLo / 4.0, availLo / 4.0, availLo / 4.0};
-        const double dy2[4] = {availHi / 4.0, availHi / 4.0, availHi / 4.0, availHi / 4.0};
+        const std::array<double, 4> dy1 = {availLo / 4.0, availLo / 4.0, availLo / 4.0,
+                                           availLo / 4.0};
+        const std::array<double, 4> dy2 = {availHi / 4.0, availHi / 4.0, availHi / 4.0,
+                                           availHi / 4.0};
 
-        const double yCtr1[4] = {-3.0 * availLo / 4.0, -1.0 * availLo / 4.0, +1.0 * availLo / 4.0,
-                                 +3.0 * availLo / 4.0};
-        const double yCtr2[4] = {-3.0 * availHi / 4.0, -1.0 * availHi / 4.0, +1.0 * availHi / 4.0,
-                                 +3.0 * availHi / 4.0};
+        const std::array<double, 4> yCtr1 = {-3.0 * availLo / 4.0, -1.0 * availLo / 4.0,
+                                             +1.0 * availLo / 4.0, +3.0 * availLo / 4.0};
+        const std::array<double, 4> yCtr2 = {-3.0 * availHi / 4.0, -1.0 * availHi / 4.0,
+                                             +1.0 * availHi / 4.0, +3.0 * availHi / 4.0};
 
         for (int side = 0; side < 2; ++side) {
             const double sgnX = (side == 0) ? +1.0 : -1.0;
@@ -259,8 +267,8 @@ void SBTSensorBuilder::build(GeoVPhysVol* mother, const GeoMaterial* alMat,
                                           (side == 0 ? "P" : "M") + "_C" + std::to_string(ci);
 
                 placeSideContainer(mother, alMat, labMat, cname, sgnX, xHalfAtZ(zLo_mm),
-                                   xHalfAtZ(zHi_mm), zLo_mm, zHi_mm, dy1[ci], dy2[ci], yCtr1[ci],
-                                   yCtr2[ci], params);
+                                   xHalfAtZ(zHi_mm), zLo_mm, zHi_mm, dy1.at(ci), dy2.at(ci),
+                                   yCtr1.at(ci), yCtr2.at(ci), params);
             }
         }
     }
@@ -301,10 +309,10 @@ void SBTSensorBuilder::build(GeoVPhysVol* mother, const GeoMaterial* alMat,
                 Eigen::AngleAxisd(rotAngle, Eigen::Vector3d::UnitZ()).toRotationMatrix();
 
             for (int ci = 0; ci < nCont; ++ci) {
-                double localY_lo1;
-                double localY_hi1;
-                double localY_lo2;
-                double localY_hi2;
+                double localY_lo1 = 0.0;
+                double localY_hi1 = 0.0;
+                double localY_lo2 = 0.0;
+                double localY_hi2 = 0.0;
                 if (nCont == 2) {
                     if (ci == 0) {
                         localY_lo1 = -xAvailLo;
@@ -367,8 +375,8 @@ void SBTSensorBuilder::build(GeoVPhysVol* mother, const GeoMaterial* alMat,
                     const double lyCtrMid = 0.5 * (lyCtr1 + lyCtr_sp);
                     const double yFCtrMid = 0.5 * (yFaceCtr1 + yFCtr_sp);
 
-                    double theta1;
-                    double phi1;
+                    double theta1 = 0.0;
+                    double phi1 = 0.0;
                     shearAngles(rotZ, /*worldXdrift=*/0.0,
                                 /*worldYdrift=*/yFCtr_sp - yFaceCtr1, dz1, theta1, phi1);
 
@@ -392,8 +400,8 @@ void SBTSensorBuilder::build(GeoVPhysVol* mother, const GeoMaterial* alMat,
                     const double dX_loc2 = yFaceCtr2 - yFCtr_sp;  // face Y-drift
                     const double dY_loc2 = lyCtr2 - lyCtr_sp;     // container X-drift
 
-                    double theta2;
-                    double phi2;
+                    double theta2 = 0.0;
+                    double phi2 = 0.0;
                     shearAngles(rotZ, /*worldXdrift=*/dY_loc2, /*worldYdrift=*/dX_loc2, dz2, theta2,
                                 phi2);
 

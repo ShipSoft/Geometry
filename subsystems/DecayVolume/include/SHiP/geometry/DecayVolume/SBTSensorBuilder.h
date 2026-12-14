@@ -5,10 +5,11 @@
 
 #include "SHiP/geometry/DecayVolume/SBTConstants.h"
 
-#include <string>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
+#include <GeoModelKernel/GeoMaterial.h>
+#include <GeoModelKernel/GeoVPhysVol.h>
 
-class GeoVPhysVol;
-class GeoMaterial;
+#include <string>
 
 namespace SHiP::geometry {
 
@@ -28,7 +29,8 @@ class SBTSensorBuilder {
     /// SBTConstants.h.
     /// @throws std::invalid_argument if !sbt::isWellFormed(params), or if the
     /// cell-wall stack is not shorter than either Z-split container piece.
-    static void build(GeoVPhysVol* mother, const GeoMaterial* alMat, const GeoMaterial* labMat,
+    static void build(GeoVPhysVol& mother, const GeoIntrusivePtr<const GeoMaterial>& alMat,
+                      const GeoIntrusivePtr<const GeoMaterial>& labMat,
                       const std::string& tag = "/SHiP/decay_volume/sbt/sensors",
                       const sbt::SBTParams& params = sbt::kSBT);
 };
