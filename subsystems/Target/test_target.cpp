@@ -30,7 +30,7 @@ constexpr double heCentreZ = 0.5 * ((-37.8 * mm) + (1509.7 * mm));
 TEST_CASE("TargetBuilds", "[target]") {
     Materials materials;
     SHiP::geometry::TargetFactory factory(materials);
-    GeoPhysVol* target = factory.build();
+    const auto target = factory.build();
     REQUIRE(target != nullptr);
     const auto* box = dynamic_cast<const GeoBox*>(target->getLogVol()->getShape());
     REQUIRE(box != nullptr);
@@ -43,7 +43,7 @@ TEST_CASE("TargetBuilds", "[target]") {
 TEST_CASE("Target2026HeVolume", "[target]") {
     Materials materials;
     SHiP::geometry::TargetFactory factory(materials);
-    GeoPhysVol* target = factory.build();
+    const auto target = factory.build();
     REQUIRE(target != nullptr);
 
     // Children: proximity, top, bottom, pedestal, he_volume, cover_plate
@@ -54,7 +54,7 @@ TEST_CASE("Target2026HeVolume", "[target]") {
     const auto* heTube = dynamic_cast<const GeoTube*>(heVolume->getLogVol()->getShape());
     REQUIRE(heTube != nullptr);
     CHECK(heTube->getRMax() == Approx(237.0 * mm));
-    CHECK(heTube->getZHalfLength() == Approx(0.5 * (1509.7 * mm + 37.8 * mm)));
+    CHECK(heTube->getZHalfLength() == Approx(0.5 * ((1509.7 * mm) + (37.8 * mm))));
 
     // 33 disks + steel core + jacket + 2 flanges + window + nose
     // + 2 cover rings + endcap
@@ -90,7 +90,7 @@ TEST_CASE("Target2026HeVolume", "[target]") {
 TEST_CASE("Target2026UpstreamClosure", "[target]") {
     Materials materials;
     SHiP::geometry::TargetFactory factory(materials);
-    const GeoPhysVol* target = factory.build();
+    const auto target = factory.build();
     const PVConstLink heVolume = target->getChildVol(4);
 
     // Child 36 is the beam window: flat disc preserving 8 mm of steel on the
@@ -135,7 +135,7 @@ TEST_CASE("Target2026UpstreamClosure", "[target]") {
 TEST_CASE("Target2026Disks", "[target]") {
     Materials materials;
     SHiP::geometry::TargetFactory factory(materials);
-    const GeoPhysVol* target = factory.build();
+    const auto target = factory.build();
     const PVConstLink heVolume = target->getChildVol(4);
 
     // Disk 1: 30 mm thick, front face at target z = 0
@@ -164,7 +164,7 @@ TEST_CASE("Target2026Disks", "[target]") {
 TEST_CASE("Target2026SteelCore", "[target]") {
     Materials materials;
     SHiP::geometry::TargetFactory factory(materials);
-    const GeoPhysVol* target = factory.build();
+    const auto target = factory.build();
     const PVConstLink heVolume = target->getChildVol(4);
 
     // Child 33 is the steel core: a polycone with the He cooling grooves

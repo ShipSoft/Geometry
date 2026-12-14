@@ -7,12 +7,12 @@
 #include "SHiP/geometry/SubsystemDescriptor.h"
 #include "SHiP/geometry/Units.h"
 
+#include <GeoModelKernel/GeoIntrusivePtr.h>
+#include <GeoModelKernel/GeoPhysVol.h>
+#include <GeoModelKernel/GeoShape.h>
+
 #include <array>
 #include <cstddef>
-
-class GeoPhysVol;
-class GeoLogVol;
-class GeoShape;
 
 namespace SHiP::geometry {
 
@@ -70,7 +70,7 @@ class TargetFactory {
      * @brief Build the Target geometry
      * @return Pointer to the target_vacuum_box physical volume
      */
-    [[nodiscard]] GeoPhysVol* build();
+    [[nodiscard]] GeoIntrusivePtr<GeoPhysVol> build();
 
     // Unit shorthands (typed; constants below deduce their quantity type)
     static constexpr auto cm = units::cm;
@@ -91,12 +91,12 @@ class TargetFactory {
     Materials& m_materials;
 
     // Helper methods
-    GeoPhysVol* createProximityShielding();
-    GeoPhysVol* createTopShielding();
-    GeoPhysVol* createBottomShielding();
-    GeoPhysVol* createShieldingPedestal();
-    GeoPhysVol* createHeVolume();
-    const GeoShape* createSteelCoreShape();
+    GeoIntrusivePtr<GeoPhysVol> createProximityShielding();
+    GeoIntrusivePtr<GeoPhysVol> createTopShielding();
+    GeoIntrusivePtr<GeoPhysVol> createBottomShielding();
+    GeoIntrusivePtr<GeoPhysVol> createShieldingPedestal();
+    GeoIntrusivePtr<GeoPhysVol> createHeVolume();
+    static GeoIntrusivePtr<const GeoShape> createSteelCoreShape();
 
     // Proximity shielding
     static constexpr auto s_proxEnvHalfX = 80.0 * cm;
