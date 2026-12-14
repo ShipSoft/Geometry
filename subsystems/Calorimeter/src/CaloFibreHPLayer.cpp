@@ -6,6 +6,7 @@
 #include "SHiP/geometry/Calorimeter/CalorimeterConstants.h"
 
 #include <GeoModelKernel/GeoBox.h>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
 #include <GeoModelKernel/GeoNameTag.h>
 #include <GeoModelKernel/GeoPhysVol.h>
@@ -20,12 +21,13 @@ namespace SHiP::geometry {
 
 using units::gm;
 
-void calo_fibre_hp::buildLayer(GeoVPhysVol* mother, const GeoMaterial* aluminiumMat,
-                               const GeoMaterial* fibreMat, const std::string& layerTag,
-                               units::LengthMm zCenter, int layerIndex, units::LengthMm casingXYIn,
-                               units::LengthMm casingZIn, units::LengthMm fiberDiam,
-                               units::LengthMm fiberCoreDiam, bool fibresAlongY,
-                               const std::string& nameSuffix) {
+void calo_fibre_hp::buildLayer(GeoVPhysVol& mother,
+                               const GeoIntrusivePtr<const GeoMaterial>& aluminiumMat,
+                               const GeoIntrusivePtr<const GeoMaterial>& fibreMat,
+                               const std::string& layerTag, units::LengthMm zCenter, int layerIndex,
+                               units::LengthMm casingXYIn, units::LengthMm casingZIn,
+                               units::LengthMm fiberDiam, units::LengthMm fiberCoreDiam,
+                               bool fibresAlongY, const std::string& nameSuffix) {
     const double casingXY = gm(casingXYIn);
     const double casingZ = gm(casingZIn);
     const double rOuter = 0.5 * gm(fiberDiam);
@@ -50,25 +52,27 @@ void calo_fibre_hp::buildLayer(GeoVPhysVol* mother, const GeoMaterial* aluminium
     }
 
     // ── aluminium casing ──────────────────────────────────────────────────
-    const auto* casingShape = new GeoBox(0.5 * casingXY, 0.5 * casingXY, 0.5 * casingZ);
-    const auto* casingLog = new GeoLogVol("HPL_CasingLog", casingShape, aluminiumMat);
-    auto* casingPhys = new GeoPhysVol(casingLog);
+    const auto casingShape = make_intrusive<GeoBox>(0.5 * casingXY, 0.5 * casingXY, 0.5 * casingZ);
+    const auto casingLog = make_intrusive<GeoLogVol>("HPL_CasingLog", casingShape, aluminiumMat);
+    const auto casingPhys = make_intrusive<GeoPhysVol>(casingLog);
 
-    mother->add(new GeoNameTag((layerTag + "_HPL_Casing" + nameSuffix).c_str()));
-    mother->add(new GeoTransform(GeoTrf::Translate3D(0.0, 0.0, gm(zCenter))));
-    mother->add(casingPhys);
+    mother.add(make_intrusive<GeoNameTag>(layerTag + "_HPL_Casing" + nameSuffix));
+    mother.add(make_intrusive<GeoTransform>(GeoTrf::Translate3D(0.0, 0.0, gm(zCenter))));
+    mother.add(casingPhys);
 
     // ── fibre geometry ────────────────────────────────────────────────────
     // GeoTube axis is Z; rotate so fibres run along Y or X
     const double halfLen = 0.5 * casingXY;
+    // NOLINTBEGIN(cppcoreguidelines-slicing): the GeoTrf subclasses add no data, only a vtable
     const GeoTrf::Transform3D rotAxis =
         fibresAlongY ? GeoTrf::Transform3D(GeoTrf::RotateX3D(gm(90.0 * units::deg)))    // Z → Y
                      : GeoTrf::Transform3D(GeoTrf::RotateY3D(gm(-90.0 * units::deg)));  // Z → X
+    // NOLINTEND(cppcoreguidelines-slicing)
 
-    const auto* cladShape = new GeoTube(0.0, rOuter, halfLen);
-    const auto* coreShape = new GeoTube(0.0, rCore, halfLen);
-    const auto* cladLog = new GeoLogVol("HPL_CladLog", cladShape, fibreMat);
-    const auto* coreLog = new GeoLogVol("HPL_FiberCoreLog", coreShape, fibreMat);
+    const auto cladShape = make_intrusive<GeoTube>(0.0, rOuter, halfLen);
+    const auto coreShape = make_intrusive<GeoTube>(0.0, rCore, halfLen);
+    const auto cladLog = make_intrusive<GeoLogVol>("HPL_CladLog", cladShape, fibreMat);
+    const auto coreLog = make_intrusive<GeoLogVol>("HPL_FiberCoreLog", coreShape, fibreMat);
 
     // ── fibre tiling: three hexagonally close-packed sublayers ────────────
     // Positions come from calo::fibreCentre(), shared with the digitiser.
@@ -85,15 +89,16 @@ void calo_fibre_hp::buildLayer(GeoVPhysVol* mother, const GeoMaterial* aluminium
                                               sublayer, i, nameSuffix);
 
             // cladding physical volume; core is a child of it
-            auto* cladPhys = new GeoPhysVol(cladLog);
-            cladPhys->add(new GeoNameTag(std::format("{}_Core", baseName).c_str()));
-            cladPhys->add(new GeoPhysVol(coreLog));
+            const auto cladPhys = make_intrusive<GeoPhysVol>(cladLog);
+            cladPhys->add(make_intrusive<GeoNameTag>(std::format("{}_Core", baseName)));
+            cladPhys->add(make_intrusive<GeoPhysVol>(coreLog));
 
             const double xPos = fibresAlongY ? fibrePosition : 0.0;
             const double yPos = fibresAlongY ? 0.0 : fibrePosition;
 
-            casingPhys->add(new GeoNameTag(std::format("{}_Clad", baseName).c_str()));
-            casingPhys->add(new GeoTransform(GeoTrf::Translate3D(xPos, yPos, sublayerZ) * rotAxis));
+            casingPhys->add(make_intrusive<GeoNameTag>(std::format("{}_Clad", baseName)));
+            casingPhys->add(
+                make_intrusive<GeoTransform>(GeoTrf::Translate3D(xPos, yPos, sublayerZ) * rotAxis));
             casingPhys->add(cladPhys);
         }
     }
