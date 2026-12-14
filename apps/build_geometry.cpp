@@ -23,6 +23,7 @@
 
 #include <GeoModelDBManager/GMDBManager.h>
 #include <GeoModelKernel/GeoPhysVol.h>
+#include <GeoModelKernel/GeoVPhysVol.h>
 #include <GeoModelWrite/WriteGeoModel.h>
 
 #include <algorithm>
@@ -143,7 +144,8 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    const GeoVPhysVol* geometry = nullptr;
+    // Owns the tree: it is freed when this goes out of scope.
+    PVConstLink geometry;
     // Collects the volumes the factories publish while building (see
     // Publishing.h); they are written next to the tree.
     SHiP::geometry::Publishers publishers;

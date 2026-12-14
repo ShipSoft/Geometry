@@ -3,20 +3,19 @@
 
 #pragma once
 
-#include <GeoModelKernel/GeoPublisher.h>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoVFullPhysVol.h>
 
-#include <functional>
 #include <map>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace SHiP::geometry {
 
 /**
- * @brief Full physical volumes that subsystems publish, one GeoPublisher per
- * system.
+ * @brief Full physical volumes that subsystems publish, by system and key.
  *
  * Publishing gives a volume a stable key that readers can look up without
  * walking the tree. build_geometry passes one Publishers to the build and then
@@ -24,84 +23,75 @@ namespace SHiP::geometry {
  * PublishedFullPhysVols_<system> tables, where ACTS's GeoModel plugin finds
  * them (GeoModelTree::VolumePublisher).
  *
- * The publishers are ordered by system name so that the tables are written in
- * the same order every time.
+ * Each published volume is held by a GeoIntrusivePtr, so it stays alive for
+ * as long as this object does, whatever happens to the tree it was placed in.
+ *
+ * Systems and keys are kept in std::map so that they are always written in
+ * the same (sorted) order.
  */
 class Publishers {
    public:
-    Publishers() = default;
-    Publishers(const Publishers&) = delete;
-    Publishers& operator=(const Publishers&) = delete;
-    Publishers(Publishers&&) = default;
-    Publishers& operator=(Publishers&&) = default;
-    ~Publishers() = default;
+    /// A published volume; holding one keeps the volume alive.
+    using Volume = GeoIntrusivePtr<GeoVFullPhysVol>;
+    /// The volumes of one system, by key.
+    using System = std::map<std::string, Volume>;
 
     /**
      * @brief Publish @p volume under @p key in @p system.
      *
-     * The volume is not owned: it must stay alive, normally by being placed in
-     * the geometry tree, for as long as this object is read. Throws (from
-     * GeoPublisher, GeoModel >= 6.31) if @p key is already taken by another
-     * volume; publishing the same volume under the same key again is a no-op.
+     * Publishing the same volume under the same key again is a no-op.
+     *
+     * @throws std::invalid_argument if @p volume is null, or if @p key is
+     *         already taken in @p system by another volume. Nothing is
+     *         changed in either case.
      */
-    void publish(std::string_view system, std::string_view key, GeoVFullPhysVol& volume) {
-        this->system(system).publishNode(&volume, std::string{key});
+    void publish(std::string_view system, std::string_view key, Volume volume) {
+        add(m_systems, system, key, std::move(volume));
     }
 
     /**
-     * @brief Move everything published in @p staged into this object.
+     * @brief Add everything published in @p staged to this object.
      *
      * Either every volume in @p staged is added or, if one of its keys is
      * already taken here by another volume, nothing is and this throws
      * std::invalid_argument. Builders publish into a fresh Publishers and
      * merge it once the build has succeeded, so a failed build leaves the
-     * caller's publishers as they were, with no pointers into a freed tree.
+     * caller's publishers as they were.
      */
     void merge(Publishers staged) {
-        // Check every key first, so that a conflict changes nothing.
-        for (const auto& [name, publisher] : staged.m_publishers) {
-            const auto existing = m_publishers.find(name);
-            if (existing == m_publishers.end()) {
-                continue;
-            }
-            const auto taken = existing->second.getPublishedFPV();
-            for (const auto& [key, volume] : publisher.getPublishedFPV()) {
-                const auto found = taken.find(key);
-                if (found != taken.end() && found->second != volume) {
-                    throw std::invalid_argument("A different volume is already published in '" +
-                                                name + "' under this key");
-                }
+        // Merged into a copy (copying only adds references), which replaces
+        // ours once every volume has been added.
+        auto merged = m_systems;
+        for (auto& [system, volumes] : staged.m_systems) {
+            for (auto& [key, volume] : volumes) {
+                add(merged, system, key, std::move(volume));
             }
         }
-        for (const auto& [name, publisher] : staged.m_publishers) {
-            GeoPublisher& target = system(name);
-            for (const auto& [key, volume] : publisher.getPublishedFPV()) {
-                target.publishNode(volume, key);
-            }
-        }
+        m_systems = std::move(merged);
     }
 
-    /// The publisher for @p name, created on first use.
-    GeoPublisher& system(std::string_view name) {
-        auto [it, inserted] = m_publishers.try_emplace(std::string{name});
-        if (inserted) {
-            it->second.setName(it->first);
-        }
-        return it->second;
-    }
-
-    /// The publishers, keyed and ordered by system name.
-    [[nodiscard]] const std::map<std::string, GeoPublisher, std::less<>>& systems() const noexcept {
-        return m_publishers;
-    }
-    /// @copydoc systems() const
-    [[nodiscard]] std::map<std::string, GeoPublisher, std::less<>>& systems() noexcept {
-        return m_publishers;
+    /// The published volumes, by system name and then by key.
+    [[nodiscard]] const std::map<std::string, System>& systems() const noexcept {
+        return m_systems;
     }
 
    private:
-    // Node-based, so a GeoPublisher stays where it is as systems are added.
-    std::map<std::string, GeoPublisher, std::less<>> m_publishers;
+    static void add(std::map<std::string, System>& systems, std::string_view system,
+                    std::string_view key, Volume volume) {
+        if (!volume) {
+            throw std::invalid_argument("Cannot publish a null volume in '" + std::string{system} +
+                                        "' under '" + std::string{key} + "'");
+        }
+        auto& volumes = systems[std::string{system}];
+        const auto [it, inserted] = volumes.try_emplace(std::string{key}, volume);
+        const auto& [existingKey, existing] = *it;
+        if (!inserted && existing != volume) {
+            throw std::invalid_argument("A different volume is already published in '" +
+                                        std::string{system} + "' under '" + existingKey + "'");
+        }
+    }
+
+    std::map<std::string, System> m_systems;
 };
 
 }  // namespace SHiP::geometry

@@ -8,11 +8,11 @@
 #include "SHiP/geometry/Units.h"
 
 #include <GeoModelKernel/GeoFullPhysVol.h>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
+#include <GeoModelKernel/GeoPhysVol.h>
 
 #include <array>
 #include <string>
-
-class GeoPhysVol;
 
 namespace SHiP::geometry {
 
@@ -70,15 +70,17 @@ class TrackersFactory {
      * Each station is published in @p publishers under its name
      * ("/SHiP/trackers/station_<n>"), in the "Trackers" system.
      *
-     * @return Pointer to the container volume holding all 4 stations.
+     * @return The container volume holding all 4 stations.
+     * @throws std::invalid_argument if a station key is already taken in
+     *         @p publishers, which is then left unchanged.
      */
-    [[nodiscard]] GeoPhysVol* build(Publishers& publishers);
+    [[nodiscard]] GeoIntrusivePtr<GeoPhysVol> build(Publishers& publishers);
 
     /**
      * @brief Build the Trackers geometry without publishing anything.
-     * @return Pointer to the container volume holding all 4 stations.
+     * @return The container volume holding all 4 stations.
      */
-    [[nodiscard]] GeoPhysVol* build();
+    [[nodiscard]] GeoIntrusivePtr<GeoPhysVol> build();
 
     // ── Straw / view geometry constants ─────────────────────────────────
 
