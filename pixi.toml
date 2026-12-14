@@ -194,8 +194,9 @@ find build-coverage -name '*.gcda' -delete \
 """, depends-on = ["coverage-build"] }
 # Only these directories count towards the report: include/, src/,
 # subsystems/ and apps/.
-# The tests, the pixi env, and throw and unreachable branches are left out;
-# with exceptions on, GCC adds a branch for every call that can throw.
+# The tests (including subsystems/*/test_*.cpp), the pixi env, and throw
+# and unreachable branches are left out; with exceptions on, GCC adds a
+# branch for every call that can throw.
 coverage-report = { cmd = """
 mkdir -p coverage/html \
   && gcovr --root . --object-directory build-coverage \
@@ -204,6 +205,7 @@ mkdir -p coverage/html \
     --filter 'src/' \
     --filter 'subsystems/' \
     --filter 'apps/' \
+    --exclude 'subsystems/[^/]+/test_[^/]+[.]cpp' \
     --exclude-throw-branches --exclude-unreachable-branches \
     -j $(nproc) \
     --cobertura coverage/coverage.xml \
