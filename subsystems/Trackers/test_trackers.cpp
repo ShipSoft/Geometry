@@ -8,6 +8,7 @@
 
 #include <GeoModelKernel/GeoBox.h>
 #include <GeoModelKernel/GeoFullPhysVol.h>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
 #include <GeoModelKernel/GeoPhysVol.h>
 #include <GeoModelKernel/GeoVPhysVol.h>
@@ -16,6 +17,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <optional>
+#include <stdexcept>
 #include <string>
 
 using SHiP::geometry::Materials;
@@ -48,7 +50,7 @@ static std::optional<unsigned int> findChildIndex(const GeoVPhysVol* parent,
 TEST_CASE("TrackersStationsMatchConstants", "[trackers]") {
     Materials materials;
     TrackersFactory factory(materials);
-    GeoPhysVol* tc = factory.build();
+    const auto tc = factory.build();
     REQUIRE(tc != nullptr);
     const std::array stationZ = {TrackersFactory::s_station1Z, TrackersFactory::s_station2Z,
                                  TrackersFactory::s_station3Z, TrackersFactory::s_station4Z};
@@ -72,7 +74,7 @@ TEST_CASE("TrackersStationsMatchConstants", "[trackers]") {
 TEST_CASE("TrackersHasFourStations", "[trackers]") {
     Materials materials;
     TrackersFactory factory(materials);
-    GeoPhysVol* tc = factory.build();
+    const auto tc = factory.build();
     REQUIRE(tc != nullptr);
     for (int i = 1; i <= 4; ++i) {
         const std::string name = "/SHiP/trackers/station_" + std::to_string(i);
@@ -85,7 +87,7 @@ TEST_CASE("TrackersHasFourStations", "[trackers]") {
 TEST_CASE("TrackersStationHasViews", "[trackers]") {
     Materials materials;
     TrackersFactory factory(materials);
-    GeoPhysVol* tc = factory.build();
+    const auto tc = factory.build();
     REQUIRE(tc != nullptr);
     const GeoVPhysVol* st1 = findChild(tc, "/SHiP/trackers/station_1");
     REQUIRE(st1 != nullptr);
@@ -96,7 +98,7 @@ TEST_CASE("TrackersStationHasViews", "[trackers]") {
 TEST_CASE("TrackersViewHasFrameAndSubLayers", "[trackers]") {
     Materials materials;
     TrackersFactory factory(materials);
-    GeoPhysVol* tc = factory.build();
+    const auto tc = factory.build();
     REQUIRE(tc != nullptr);
     const GeoVPhysVol* st1 = findChild(tc, "/SHiP/trackers/station_1");
     REQUIRE(st1 != nullptr);
@@ -116,7 +118,7 @@ TEST_CASE("TrackersViewHasFrameAndSubLayers", "[trackers]") {
 TEST_CASE("TrackersHasTrackerMagnet", "[trackers]") {
     Materials materials;
     TrackersFactory factory(materials);
-    GeoPhysVol* tc = factory.build();
+    const auto tc = factory.build();
     REQUIRE(tc != nullptr);
     const auto index = findChildIndex(tc, "/SHiP/trackers/tracker_magnet");
     INFO("tracker_magnet not found");
@@ -134,31 +136,30 @@ TEST_CASE("TrackersHasTrackerMagnet", "[trackers]") {
 TEST_CASE("TrackersPublishesStations", "[trackers]") {
     Materials materials;
     SHiP::geometry::Publishers publishers;
-    const GeoVPhysVol* tc = TrackersFactory(materials).build(publishers);
+    const auto tc = TrackersFactory(materials).build(publishers);
     REQUIRE(tc != nullptr);
     const auto& systems = publishers.systems();
     REQUIRE(systems.size() == 1);
-    const auto& [name, publisher] = *systems.begin();
+    const auto& [name, published] = *systems.begin();
     CHECK(name == "Trackers");
-    CHECK(publisher.getName() == "Trackers");
-    const auto published = publisher.getPublishedFPV();
     REQUIRE(published.size() == TrackersFactory::s_nStations);
     for (int i = 1; i <= TrackersFactory::s_nStations; ++i) {
         const std::string station = "/SHiP/trackers/station_" + std::to_string(i);
         INFO("station " << station);
         const auto it = published.find(station);
         REQUIRE(it != published.end());
-        CHECK(it->second == findChild(tc, station));
+        const auto& [key, volume] = *it;
+        CHECK(volume.get() == findChild(tc, station));
     }
 
     // A build without the Publishers leaves it alone.
     (void)TrackersFactory(materials).build();
-    CHECK(publisher.getPublishedFPV().size() == TrackersFactory::s_nStations);
+    CHECK(published.size() == TrackersFactory::s_nStations);
 
     // A second build into it is rejected (the keys are taken) and changes
-    // nothing: the stations still point into the first tree.
-    CHECK_THROWS(TrackersFactory(materials).build(publishers));
-    REQUIRE(publisher.getPublishedFPV().size() == TrackersFactory::s_nStations);
-    CHECK(publisher.getPublishedFPV().at("/SHiP/trackers/station_1") ==
+    // nothing: the stations are still the ones in the first tree.
+    CHECK_THROWS_AS(TrackersFactory(materials).build(publishers), std::invalid_argument);
+    REQUIRE(published.size() == TrackersFactory::s_nStations);
+    CHECK(published.at("/SHiP/trackers/station_1").get() ==
           findChild(tc, "/SHiP/trackers/station_1"));
 }

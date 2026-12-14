@@ -107,18 +107,18 @@ TrackersFactory::TrackersFactory(Materials& materials) : m_materials(materials) 
 
 // ── build ────────────────────────────────────────────────────────────────────
 
-GeoPhysVol* TrackersFactory::build() {
+GeoIntrusivePtr<GeoPhysVol> TrackersFactory::build() {
     Publishers discarded;
     return build(discarded);
 }
 
-GeoPhysVol* TrackersFactory::build(Publishers& publishers) {
+GeoIntrusivePtr<GeoPhysVol> TrackersFactory::build(Publishers& publishers) {
     const GeoMaterial* air = m_materials.requireMaterial("Air");
 
     // Container volume spanning all 4 stations.
     auto const* containerBox = new GeoBox(gm(s_halfX), gm(s_halfY), gm(s_containerHalfZ));
     const auto* containerLog = new GeoLogVol("/SHiP/trackers", containerBox, air);
-    auto* containerPhys = new GeoPhysVol(containerLog);
+    const auto containerPhys = make_intrusive<GeoPhysVol>(containerLog);
 
     const std::array<units::LengthMm, s_nStations> stationZ = {s_station1Z, s_station2Z,
                                                                s_station3Z, s_station4Z};
@@ -146,7 +146,7 @@ GeoPhysVol* TrackersFactory::build(Publishers& publishers) {
         // publish the sub-layers under nested keys
         // (<station>/view_<v>/sublayer_<l>) and let the reader walk down to the
         // shared straws, so these station keys stay valid.
-        staged.publish(descriptor().name, stationName, *stationPhys);
+        staged.publish(descriptor().name, stationName, stationPhys);
     }
 
     // Inert tracker-magnet marker, in the gap between station 2 and the
@@ -160,15 +160,9 @@ GeoPhysVol* TrackersFactory::build(Publishers& publishers) {
         containerPhys->add(trackerMagnet);
     }
 
-    try {
-        publishers.merge(std::move(staged));
-    } catch (...) {
-        // A key is already taken in the caller's publishers, which merge()
-        // left unchanged. Nobody holds the container yet, so unref() deletes
-        // it with the stations.
-        containerPhys->unref();
-        throw;
-    }
+    // Throws, leaving the caller's publishers unchanged, if a key is already
+    // taken there.
+    publishers.merge(std::move(staged));
     return containerPhys;
 }
 
