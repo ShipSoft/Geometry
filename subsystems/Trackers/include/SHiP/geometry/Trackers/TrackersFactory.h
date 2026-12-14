@@ -163,7 +163,7 @@ class TrackersFactory {
      * @param stationIndex 0-based station index (0..3).
      * @return The station envelope physical volume.
      */
-    GeoFullPhysVol* buildStation(int stationIndex);
+    GeoIntrusivePtr<GeoFullPhysVol> buildStation(int stationIndex);
 
     /**
      * @brief Build one stereo view: a frame plus two staggered sub-layers.
@@ -171,14 +171,14 @@ class TrackersFactory {
      * @param viewIndex    0-based view index within the station (0..3).
      * @return The (unrotated) view physical volume.
      */
-    GeoPhysVol* buildView(int stationIndex, int viewIndex);
+    GeoIntrusivePtr<GeoPhysVol> buildView(int stationIndex, int viewIndex);
 
     /**
      * @brief Build the FairShip-style hollow-rectangle frame for one view.
      * @param stationIndex 0-based parent station index, used for unique names.
      * @param viewIndex    0-based view index within the station.
      */
-    GeoPhysVol* buildFrame(int stationIndex, int viewIndex);
+    GeoIntrusivePtr<GeoPhysVol> buildFrame(int stationIndex, int viewIndex);
 
     /**
      * @brief Build one sub-layer of s_nStraws parallel straws.
@@ -186,14 +186,14 @@ class TrackersFactory {
      * @param viewIndex    0-based parent view index.
      * @param shifted      true for the half-pitch-staggered sub-layer.
      */
-    GeoPhysVol* buildSubLayer(int stationIndex, int viewIndex, bool shifted);
+    GeoIntrusivePtr<GeoPhysVol> buildSubLayer(int stationIndex, int viewIndex, bool shifted);
 
     /**
      * @brief Return the shared straw subtree: a Mylar wall cylinder with a gas
      *        core. Built once and reused, since every straw is identical; the
      *        sub-layers place it many times via GeoSerialTransformer.
      */
-    GeoPhysVol* buildStraw();
+    GeoIntrusivePtr<GeoPhysVol> buildStraw();
 
     /// Lazily-built shared straw subtree (see buildStraw()).
     /// Owning, so that it outlives the trees built with it.
@@ -206,7 +206,7 @@ class TrackersFactory {
      * See the note on s_trackerMagnetZ for why this is a marker rather than
      * a physically-scaled dipole.
      */
-    GeoPhysVol* buildTrackerMagnet();
+    GeoIntrusivePtr<GeoPhysVol> buildTrackerMagnet();
 };
 
 }  // namespace SHiP::geometry
