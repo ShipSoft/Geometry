@@ -88,7 +88,7 @@ TEST_CASE("HCalSteelSupports", "[neutrinodetector]") {
         const PVConstLink child = snd->getChildVol(c);
         const GeoLogVol* log = child->getLogVol();
         if (log->getName().ends_with("/Fe")) {
-            auto ironbox = dynamic_cast<const GeoBox*>(log->getShape());
+            const auto* ironbox = dynamic_cast<const GeoBox*>(log->getShape());
             const double dx = ironbox->getXHalfLength();
             // compare with expected value per each section
             if (log->getName().contains("S0")) {
