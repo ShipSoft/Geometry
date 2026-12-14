@@ -7,7 +7,8 @@
 #include "SHiP/geometry/SubsystemDescriptor.h"
 #include "SHiP/geometry/Units.h"
 
-class GeoPhysVol;
+#include <GeoModelKernel/GeoIntrusivePtr.h>
+#include <GeoModelKernel/GeoPhysVol.h>
 
 namespace SHiP::geometry {
 
@@ -50,7 +51,7 @@ class TimingDetectorFactory {
     }
 
     /** Build the TimingDetector geometry and return the container volume. */
-    [[nodiscard]] GeoPhysVol* build();
+    [[nodiscard]] GeoIntrusivePtr<GeoPhysVol> build();
 
     /** Number of bars placed during the last build() call. */
     int barCount() const { return m_barCount; }
