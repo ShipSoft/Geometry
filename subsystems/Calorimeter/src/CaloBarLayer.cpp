@@ -3,6 +3,7 @@
 
 #include "SHiP/geometry/Calorimeter/CaloBarLayer.h"
 
+#include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
 #include <GeoModelKernel/GeoNameTag.h>
 #include <GeoModelKernel/GeoPhysVol.h>
@@ -15,9 +16,10 @@ namespace SHiP::geometry {
 
 using units::gm;
 
-void calo_bar::placeLayer(GeoVPhysVol* mother, GeoLogVol const* barLog, units::LengthMm pitch,
-                          int nBars, units::LengthMm zCenter, std::string_view tagPrefix,
-                          int layerIndex, BarAxis axis, const std::string& nameSuffix) {
+void calo_bar::placeLayer(GeoVPhysVol& mother, const GeoIntrusivePtr<const GeoLogVol>& barLog,
+                          units::LengthMm pitch, int nBars, units::LengthMm zCenter,
+                          std::string_view tagPrefix, int layerIndex, BarAxis axis,
+                          const std::string& nameSuffix) {
     const double step = gm(pitch);
     const double firstBarCenter = -0.5 * (nBars - 1) * step;
 
@@ -34,10 +36,10 @@ void calo_bar::placeLayer(GeoVPhysVol* mother, GeoLogVol const* barLog, units::L
 
         const auto name = std::format("{}_L{}_B{}{}", tagPrefix, layerIndex, i, nameSuffix);
 
-        auto* barPhys = new GeoPhysVol(barLog);
-        mother->add(new GeoNameTag(name.c_str()));
-        mother->add(new GeoTransform(GeoTrf::Translate3D(x, y, gm(zCenter))));
-        mother->add(barPhys);
+        const auto barPhys = make_intrusive<GeoPhysVol>(barLog);
+        mother.add(make_intrusive<GeoNameTag>(name));
+        mother.add(make_intrusive<GeoTransform>(GeoTrf::Translate3D(x, y, gm(zCenter))));
+        mother.add(barPhys);
     }
 }
 
