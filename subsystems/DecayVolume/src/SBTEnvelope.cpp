@@ -4,6 +4,7 @@
 #include "SHiP/geometry/DecayVolume/SBTEnvelope.h"
 
 #include <GeoModelKernel/GeoDefinitions.h>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
 #include <GeoModelKernel/GeoNameTag.h>
 #include <GeoModelKernel/GeoPhysVol.h>
@@ -17,7 +18,7 @@ namespace SHiP::geometry::sbt {
 
 using units::gm;
 
-void buildHelium(GeoPhysVol* container, const GeoMaterial* helium,
+void buildHelium(GeoPhysVol& container, const GeoIntrusivePtr<const GeoMaterial>& helium,
                  std::span<const HeliumPiece> pieces) {
     for (std::size_t i = 0; i < pieces.size(); ++i) {
         const HeliumPiece& p = pieces[i];
@@ -29,12 +30,13 @@ void buildHelium(GeoPhysVol* container, const GeoMaterial* helium,
         const double dy2 = gm(p.dy_hi);
 
         const std::string name = "/SHiP/decay_volume/helium_" + std::to_string(i);
-        const auto* shape = new GeoTrap(dz, 0.0, 0.0, dy1, dx1, dx1, 0.0, dy2, dx2, dx2, 0.0);
-        const auto* log = new GeoLogVol(name, shape, helium);
-        auto* phys = new GeoPhysVol(log);
-        container->add(new GeoNameTag(name));
-        container->add(new GeoTransform(GeoTrf::Translate3D(0.0, 0.0, zMid)));
-        container->add(phys);
+        const auto shape =
+            make_intrusive<GeoTrap>(dz, 0.0, 0.0, dy1, dx1, dx1, 0.0, dy2, dx2, dx2, 0.0);
+        const auto log = make_intrusive<GeoLogVol>(name, shape, helium);
+        const auto phys = make_intrusive<GeoPhysVol>(log);
+        container.add(make_intrusive<GeoNameTag>(name));
+        container.add(make_intrusive<GeoTransform>(GeoTrf::Translate3D(0.0, 0.0, zMid)));
+        container.add(phys);
     }
 }
 
