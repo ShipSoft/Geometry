@@ -145,8 +145,8 @@ const GeoShape* subtractSndCavity(const GeoShape* body, units::LengthMm zLo, uni
 MuonShieldFactory::MuonShieldFactory(Materials& materials) : m_materials(materials) {}
 
 GeoPhysVol* MuonShieldFactory::build() {
-    const GeoMaterial* air = m_materials.requireMaterial("Air");
-    const GeoMaterial* iron = m_materials.requireMaterial("Iron");
+    const auto air = m_materials.requireMaterial("Air");
+    const auto iron = m_materials.requireMaterial("Iron");
 
     // The container has the SND's shape cut out of it, so that the SND, its
     // sibling in the world, does not overlap it (Layout.h, kCutOuts).

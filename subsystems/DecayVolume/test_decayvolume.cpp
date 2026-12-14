@@ -323,11 +323,11 @@ constexpr sbt::SBTParams vary(void (*apply)(sbt::SBTParams&)) {
 // the frustum well past it on purpose.
 Built buildFromParams(const sbt::SBTParams& params, const std::string& tag) {
     static Materials materials;
-    const GeoMaterial* air = materials.requireMaterial(sbt::kAirMaterial);
-    const GeoMaterial* steel = materials.requireMaterial(sbt::kSteelMaterial);
-    const GeoMaterial* alMat = materials.requireMaterial(sbt::kWallMaterial);
-    const GeoMaterial* labMat = materials.requireMaterial(sbt::kScintillatorMaterial);
-    const GeoMaterial* helium = materials.requireMaterial(sbt::kHeliumMaterial);
+    const auto air = materials.requireMaterial(sbt::kAirMaterial);
+    const auto steel = materials.requireMaterial(sbt::kSteelMaterial);
+    const auto alMat = materials.requireMaterial(sbt::kWallMaterial);
+    const auto labMat = materials.requireMaterial(sbt::kScintillatorMaterial);
+    const auto helium = materials.requireMaterial(sbt::kHeliumMaterial);
 
     // Generous container: this test cares about helium-vs-SBT, not the envelope.
     const auto* boxShape = new GeoBox(10000.0, 10000.0, 40000.0);
@@ -638,7 +638,7 @@ TEST_CASE("HeliumRejectsAnImpossibleSBT", "[decayvolume][envelope]") {
 // parameters must throw rather than produce negative-size shapes.
 TEST_CASE("SBTBuildersRejectMalformedParameters", "[decayvolume][envelope]") {
     static Materials materials;
-    const GeoMaterial* air = materials.requireMaterial(sbt::kAirMaterial);
+    const auto air = materials.requireMaterial(sbt::kAirMaterial);
     auto* container = new GeoPhysVol(
         new GeoLogVol("/SHiP/test_container", new GeoBox(10000.0, 10000.0, 40000.0), air));
 

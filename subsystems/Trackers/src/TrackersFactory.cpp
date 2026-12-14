@@ -113,7 +113,7 @@ GeoIntrusivePtr<GeoPhysVol> TrackersFactory::build() {
 }
 
 GeoIntrusivePtr<GeoPhysVol> TrackersFactory::build(Publishers& publishers) {
-    const GeoMaterial* air = m_materials.requireMaterial("Air");
+    const auto air = m_materials.requireMaterial("Air");
 
     // Container volume spanning all 4 stations.
     auto const* containerBox = new GeoBox(gm(s_halfX), gm(s_halfY), gm(s_containerHalfZ));
@@ -169,7 +169,7 @@ GeoIntrusivePtr<GeoPhysVol> TrackersFactory::build(Publishers& publishers) {
 // ── buildStation ─────────────────────────────────────────────────────────────
 
 GeoFullPhysVol* TrackersFactory::buildStation(int stationIndex) {
-    const GeoMaterial* air = m_materials.requireMaterial("Air");
+    const auto air = m_materials.requireMaterial("Air");
 
     // Station envelope: fixed GDML statbox size. Kept exactly so the geometry
     // consistency test (station box <= 3000 x 3500 x 500 mm) still passes.
@@ -204,7 +204,7 @@ GeoFullPhysVol* TrackersFactory::buildStation(int stationIndex) {
 GeoPhysVol* TrackersFactory::buildView(int stationIndex, int viewIndex) {
     // The stereo rotation is applied by the parent station; the view is built
     // unrotated here. It holds a material frame plus two staggered sub-layers.
-    const GeoMaterial* air = m_materials.requireMaterial("Air");
+    const auto air = m_materials.requireMaterial("Air");
 
     const std::string viewName = "/SHiP/trackers/station_" + std::to_string(stationIndex + 1) +
                                  "/view_" + std::to_string(viewIndex);
@@ -245,7 +245,7 @@ GeoPhysVol* TrackersFactory::buildView(int stationIndex, int viewIndex) {
 // ── buildFrame ───────────────────────────────────────────────────────────────
 
 GeoPhysVol* TrackersFactory::buildFrame(int stationIndex, int viewIndex) {
-    const GeoMaterial* frameMat = m_materials.requireMaterial(m_frameMaterialName);
+    const auto frameMat = m_materials.requireMaterial(m_frameMaterialName);
 
     // Hollow rectangle = outer box minus aperture box. The inner box is made
     // slightly thicker in Z so the subtraction punches cleanly through.
@@ -268,7 +268,7 @@ GeoPhysVol* TrackersFactory::buildSubLayer(int stationIndex, int viewIndex, bool
     // A sub-layer is a thin air slab holding s_nStraws straws. Both the
     // nominal and the shifted sub-layer share the same symmetric XY footprint;
     // the half-pitch Y stagger is applied here, per straw, via `shifted`.
-    const GeoMaterial* air = m_materials.requireMaterial("Air");
+    const auto air = m_materials.requireMaterial("Air");
 
     const auto pitch = 2.0 * s_strawRadius;                    // 20 mm
     const auto yStagger = shifted ? s_strawRadius : 0.0 * mm;  // +10 mm if shifted
@@ -324,8 +324,8 @@ GeoPhysVol* TrackersFactory::buildStraw() {
         return m_strawPhys.get();
     }
 
-    const GeoMaterial* mylar = m_materials.requireMaterial("Mylar");
-    const GeoMaterial* gas = m_materials.requireMaterial("ArCO2_70_30");
+    const auto mylar = m_materials.requireMaterial("Mylar");
+    const auto gas = m_materials.requireMaterial("ArCO2_70_30");
 
     const auto rGas = s_strawRadius - s_wallThickness;
     const auto rWall = s_strawRadius;
@@ -357,7 +357,7 @@ GeoPhysVol* TrackersFactory::buildTrackerMagnet() {
     // It is NOT a physically-scaled dipole — it gives the tracker magnet a
     // named placeholder volume that simulation/field code can locate by the
     // log-volume name "/SHiP/trackers/tracker_magnet".
-    const GeoMaterial* air = m_materials.requireMaterial("Air");
+    const auto air = m_materials.requireMaterial("Air");
 
     auto const* box = new GeoBox(gm(s_halfX), gm(s_halfY), gm(s_trackerMagnetHalfZ));
     const auto* log = new GeoLogVol("/SHiP/trackers/tracker_magnet", box, air);

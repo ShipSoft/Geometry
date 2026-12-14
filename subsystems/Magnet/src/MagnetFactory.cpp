@@ -22,7 +22,7 @@ using units::gm;
 MagnetFactory::MagnetFactory(Materials& materials) : m_materials(materials) {}
 
 GeoPhysVol* MagnetFactory::build() {
-    const auto* air = m_materials.requireMaterial("Air");
+    const auto air = m_materials.requireMaterial("Air");
 
     // Create container
     auto const* containerBox =
@@ -54,7 +54,7 @@ GeoPhysVol* MagnetFactory::build() {
 }
 
 GeoPhysVol* MagnetFactory::createYoke() {
-    const auto* iron = m_materials.requireMaterial("Iron");
+    const auto iron = m_materials.requireMaterial("Iron");
 
     // Outer box
     auto const* outerBox =
@@ -70,7 +70,7 @@ GeoPhysVol* MagnetFactory::createYoke() {
 }
 
 GeoPhysVol* MagnetFactory::createCoil(const std::string& name) {
-    const auto* aluminium = m_materials.requireMaterial("Aluminium");
+    const auto aluminium = m_materials.requireMaterial("Aluminium");
 
     auto const* coilBox = new GeoBox(gm(s_coilHalfX), gm(s_coilHalfY), gm(s_coilHalfZ));
     const auto* coilLog = new GeoLogVol(name, coilBox, aluminium);

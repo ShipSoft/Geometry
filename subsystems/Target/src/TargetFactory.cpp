@@ -29,7 +29,7 @@ TargetFactory::TargetFactory(Materials& materials) : m_materials(materials) {}
 
 GeoPhysVol* TargetFactory::build() {
     // Get materials with null checking
-    const GeoMaterial* vacuum = m_materials.requireMaterial("Vacuum");
+    const auto vacuum = m_materials.requireMaterial("Vacuum");
 
     // Create target_vacuum_box (main container)
     auto const* vacuumBox =
@@ -86,7 +86,7 @@ GeoPhysVol* TargetFactory::build() {
     // plate, asymmetric about the beam axis, with a central hole covering
     // the He container radius; the stepped bore is modelled by the rings
     // inside HeVolume
-    const GeoMaterial* steel316L = m_materials.requireMaterial("Steel316L");
+    const auto steel316L = m_materials.requireMaterial("Steel316L");
     auto const* coverBox =
         new GeoBox(gm(s_coverPlateHalfX), gm(s_coverPlateHalfY), gm(s_coverPlateHalfZ));
     auto const* coverHole = new GeoTube(0.0, gm(s_heRadius), gm(s_coverPlateHalfZ + 1.0 * mm));
@@ -106,7 +106,7 @@ GeoPhysVol* TargetFactory::build() {
 }
 
 GeoPhysVol* TargetFactory::createProximityShielding() {
-    const GeoMaterial* copper = m_materials.requireMaterial("Copper");
+    const auto copper = m_materials.requireMaterial("Copper");
 
     // Envelope box
     auto const* envelope = new GeoBox(gm(s_proxEnvHalfX), gm(s_proxEnvHalfY), gm(s_proxEnvHalfZ));
@@ -130,7 +130,7 @@ GeoPhysVol* TargetFactory::createProximityShielding() {
 }
 
 GeoPhysVol* TargetFactory::createTopShielding() {
-    const GeoMaterial* copper = m_materials.requireMaterial("Copper");
+    const auto copper = m_materials.requireMaterial("Copper");
 
     auto const* topBox =
         new GeoBox(gm(s_topShieldHalfX), gm(s_topShieldHalfY), gm(s_topShieldHalfZ));
@@ -139,7 +139,7 @@ GeoPhysVol* TargetFactory::createTopShielding() {
 }
 
 GeoPhysVol* TargetFactory::createBottomShielding() {
-    const GeoMaterial* copper = m_materials.requireMaterial("Copper");
+    const auto copper = m_materials.requireMaterial("Copper");
 
     auto const* bottomBox =
         new GeoBox(gm(s_bottomShieldHalfX), gm(s_bottomShieldHalfY), gm(s_bottomShieldHalfZ));
@@ -148,7 +148,7 @@ GeoPhysVol* TargetFactory::createBottomShielding() {
 }
 
 GeoPhysVol* TargetFactory::createShieldingPedestal() {
-    const GeoMaterial* iron = m_materials.requireMaterial("Iron");
+    const auto iron = m_materials.requireMaterial("Iron");
 
     auto const* pedestalBox =
         new GeoBox(gm(s_pedestalHalfX), gm(s_pedestalHalfY), gm(s_pedestalHalfZ));
@@ -194,9 +194,9 @@ const GeoShape* TargetFactory::createSteelCoreShape() {
 }
 
 GeoPhysVol* TargetFactory::createHeVolume() {
-    const GeoMaterial* pressurisedHe90 = m_materials.requireMaterial("PressurisedHe90");
-    const GeoMaterial* tungsten = m_materials.requireMaterial("Tungsten");
-    const GeoMaterial* steel316L = m_materials.requireMaterial("Steel316L");
+    const auto pressurisedHe90 = m_materials.requireMaterial("PressurisedHe90");
+    const auto tungsten = m_materials.requireMaterial("Tungsten");
+    const auto steel316L = m_materials.requireMaterial("Steel316L");
 
     // Create HeVolume container
     auto const* heVolumeTube = new GeoTube(0.0, gm(s_heRadius), 0.5 * gm(s_heZMax - s_heZMin));

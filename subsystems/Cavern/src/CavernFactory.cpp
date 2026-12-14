@@ -25,8 +25,8 @@ CavernFactory::CavernFactory(Materials& materials) : m_materials(materials) {}
 
 GeoPhysVol* CavernFactory::build() {
     // Get materials from central manager with null checking
-    const auto* air = m_materials.requireMaterial("Air");
-    const auto* concrete = m_materials.requireMaterial("Concrete");
+    const auto air = m_materials.requireMaterial("Air");
+    const auto concrete = m_materials.requireMaterial("Concrete");
 
     // Create world volume (cave)
     auto const* worldBox = new GeoBox(gm(s_worldHalfX), gm(s_worldHalfY), gm(s_worldHalfZ));

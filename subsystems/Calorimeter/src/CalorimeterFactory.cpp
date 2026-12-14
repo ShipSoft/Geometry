@@ -32,7 +32,7 @@ CalorimeterFactory::CalorimeterFactory(Materials& materials) : m_materials(mater
 // ── build ────────────────────────────────────────────────────────────────────
 
 GeoPhysVol* CalorimeterFactory::build() {
-    const GeoMaterial* air = m_materials.requireMaterial("Air");
+    const auto air = m_materials.requireMaterial("Air");
 
     // Fixed-size container — must match the SHiP subsystem envelope so that
     // the geometry consistency tests and the overlap check pass.
@@ -60,12 +60,12 @@ void CalorimeterFactory::buildStack(GeoPhysVol* container, int moduleX, int modu
                                     double offsetY) const {
     using calo::LayerCode;
 
-    const GeoMaterial* leadMat = m_materials.requireMaterial("Lead");
-    const GeoMaterial* ironMat = m_materials.requireMaterial("Iron");
-    const GeoMaterial* pvtMat = m_materials.requireMaterial("PVT");
-    GeoMaterial* psMat = m_materials.requireMaterial("Polystyrene");
-    GeoMaterial* alMat = m_materials.requireMaterial("Aluminium");
-    GeoMaterial* airMat = m_materials.requireMaterial("Air");
+    const auto leadMat = m_materials.requireMaterial("Lead");
+    const auto ironMat = m_materials.requireMaterial("Iron");
+    const auto pvtMat = m_materials.requireMaterial("PVT");
+    const auto psMat = m_materials.requireMaterial("Polystyrene");
+    const auto alMat = m_materials.requireMaterial("Aluminium");
+    const auto airMat = m_materials.requireMaterial("Air");
 
     const double plateXY = gm(calo::kPlateXY);
     const double leadZ = gm(calo::kLeadThickness);
