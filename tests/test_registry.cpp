@@ -13,10 +13,14 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <concepts>
+#include <istream>
 #include <limits>
+#include <ranges>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 using SHiP::geometry::assembleGeometry;
@@ -195,6 +199,36 @@ TEST_CASE("RegistryTest.BuildSubsystemRejectsUnknownNames", "[registry]") {
 
 TEST_CASE("RegistryTest.AssembleGeometryRejectsUnknownNames", "[registry]") {
     CHECK_THROWS_AS(assembleGeometry({"NoSuchSubsystem"}), SHiP::geometry::UnknownSubsystem);
+}
+
+namespace {
+using SHiP::geometry::SubsystemSelection;
+using Names = std::vector<std::string>;
+// A filter view only iterates when non-const; a take_while view ends in a
+// sentinel of another type than its iterator. Both select names in place.
+using FilteredNames =
+    decltype(std::declval<Names&>() | std::views::filter([](const std::string&) { return true; }));
+using TakenNames = decltype(std::declval<Names&>() |
+                            std::views::take_while([](const std::string&) { return true; }));
+// A range that makes each name as a temporary string would leave dangling views.
+using CopiedNames = decltype(std::declval<Names&>() |
+                             std::views::transform([](const std::string& n) { return n; }));
+static_assert(std::convertible_to<Names&, SubsystemSelection>);
+static_assert(std::convertible_to<const Names&, SubsystemSelection>);
+static_assert(std::convertible_to<FilteredNames, SubsystemSelection>);
+static_assert(std::convertible_to<TakenNames, SubsystemSelection>);
+static_assert(!std::convertible_to<CopiedNames, SubsystemSelection>);
+// An istream view reads every name into the same string.
+static_assert(!std::convertible_to<std::ranges::istream_view<std::string>&, SubsystemSelection>);
+}  // namespace
+
+TEST_CASE("RegistryTest.SelectionTakesViews", "[registry]") {
+    const Names names{"Target", "NoSuchSubsystem", "Magnet"};
+    const SubsystemSelection only{
+        names | std::views::filter([](const std::string& n) { return n != "NoSuchSubsystem"; })};
+    REQUIRE(only.names().size() == 2);
+    CHECK(only.names()[0] == "Target");
+    CHECK(only.names()[1] == "Magnet");
 }
 
 TEST_CASE("RegistryTest.UnknownSubsystemCarriesTheName", "[registry]") {

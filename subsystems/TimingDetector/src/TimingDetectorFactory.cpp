@@ -82,8 +82,8 @@ static_assert(
 TimingDetectorFactory::TimingDetectorFactory(Materials& materials) : m_materials(materials) {}
 
 GeoPhysVol* TimingDetectorFactory::build() {
-    const GeoMaterial* air = m_materials.requireMaterial("Air");
-    const GeoMaterial* scint = m_materials.requireMaterial("TimDetScint");
+    const auto air = m_materials.requireMaterial("Air");
+    const auto scint = m_materials.requireMaterial("TimDetScint");
 
     auto const* containerBox =
         new GeoBox(gm(s_containerHalfX), gm(s_containerHalfY), gm(s_containerHalfZ));

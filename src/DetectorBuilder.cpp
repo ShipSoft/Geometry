@@ -24,15 +24,17 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
 namespace SHiP::geometry {
 namespace {
 
-using Registry = std::map<std::string, SubsystemInfo>;
+using Registry = std::map<std::string, SubsystemInfo, std::less<>>;
 
 // The one world (isWorld) subsystem. Two isWorld entries would otherwise be
 // silently resolved to whichever comes first, so fail with the offending
@@ -61,8 +63,8 @@ const SubsystemInfo& findWorld(const Registry& reg) {
 // names are validated up front, so a typo fails clearly rather than silently
 // producing a partial geometry.
 std::vector<std::reference_wrapper<const SubsystemInfo>> selectPlaced(
-    const Registry& reg, const std::vector<std::string>& only) {
-    for (const auto& name : only) {
+    const Registry& reg, std::span<const std::string_view> only) {
+    for (const auto name : only) {
         if (!reg.contains(name)) {
             throw UnknownSubsystem(name);
         }
@@ -85,12 +87,12 @@ std::vector<std::reference_wrapper<const SubsystemInfo>> selectPlaced(
 }  // namespace
 
 GeoIntrusivePtr<GeoPhysVol> assembleGeometry(Publishers& publishers,
-                                             const std::vector<std::string>& only) {
+                                             const SubsystemSelection& only) {
     detail::linkSubsystems();
     const auto& reg = registry();
     // Validate before building anything. The world must also build a
     // GeoPhysVol (needed to hold child volumes), which is checked below.
-    const auto placed = selectPlaced(reg, only);
+    const auto placed = selectPlaced(reg, only.names());
     const SubsystemInfo& worldInfo = findWorld(reg);
     // Everything that can be checked without building has passed, so only now
     // define the materials and build. Volumes are published into `staged` and
@@ -111,16 +113,16 @@ GeoIntrusivePtr<GeoPhysVol> assembleGeometry(Publishers& publishers,
             throw std::runtime_error("Subsystem '" + std::string(d.name) +
                                      "' built a null volume.");
         }
-        placeChild(world, volume, d.node, d.id, GeoTrf::Translate3D(d.x_mm, d.y_mm, d.z_mm));
+        placeChild(*world, volume, d.node, d.id, GeoTrf::Translate3D(d.x_mm, d.y_mm, d.z_mm));
     }
     publishers.merge(std::move(staged));
     return world;
 }
-GeoIntrusivePtr<GeoPhysVol> assembleGeometry(const std::vector<std::string>& only) {
+GeoIntrusivePtr<GeoPhysVol> assembleGeometry(const SubsystemSelection& only) {
     Publishers discarded;
     return assembleGeometry(discarded, only);
 }
-PVLink buildSubsystem(const std::string& name, Publishers& publishers) {
+PVLink buildSubsystem(std::string_view name, Publishers& publishers) {
     detail::linkSubsystems();
     const auto& reg = registry();
     const auto it = reg.find(name);
@@ -137,7 +139,7 @@ PVLink buildSubsystem(const std::string& name, Publishers& publishers) {
     }
     return built;
 }
-PVLink buildSubsystem(const std::string& name) {
+PVLink buildSubsystem(std::string_view name) {
     Publishers discarded;
     return buildSubsystem(name, discarded);
 }

@@ -208,8 +208,8 @@ UpstreamTaggerFactory::UpstreamTaggerFactory(Materials& materials) : m_materials
 // ── build ────────────────────────────────────────────────────────────────────
 
 GeoVPhysVol* UpstreamTaggerFactory::build() {
-    const GeoMaterial* air = m_materials.requireMaterial("Air");
-    const GeoMaterial* polystyrene = m_materials.requireMaterial("Polystyrene");
+    const auto air = m_materials.requireMaterial("Air");
+    const auto polystyrene = m_materials.requireMaterial("Polystyrene");
 
     // Container: a GeoFullPhysVol so the tagger keeps a sensitive tree-top.
     // Dimensions are unchanged from the previous slab.

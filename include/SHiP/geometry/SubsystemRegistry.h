@@ -8,12 +8,18 @@
 
 #include <GeoModelKernel/GeoPhysVol.h>  // complete GeoPhysVol/GeoVPhysVol for the macro's upcast
 
+#include <concepts>
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
+#include <initializer_list>
 #include <map>
+#include <ranges>
+#include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -42,8 +48,8 @@ struct SubsystemInfo {
  * exist before any static registration runs. No file names any subsystem;
  * subsystems add themselves via REGISTER_SUBSYSTEM.
  */
-inline std::map<std::string, SubsystemInfo>& registry() {
-    static std::map<std::string, SubsystemInfo> instance;
+inline std::map<std::string, SubsystemInfo, std::less<>>& registry() {
+    static std::map<std::string, SubsystemInfo, std::less<>> instance;
     return instance;
 }
 
@@ -85,8 +91,8 @@ inline bool registerSubsystem(const SubsystemDescriptor& desc,
 class UnknownSubsystem : public std::runtime_error {
    public:
     /// @param name The name that was looked up.
-    explicit UnknownSubsystem(const std::string& name)
-        : std::runtime_error("Unknown subsystem: '" + name + "'"), m_name(name) {}
+    explicit UnknownSubsystem(std::string_view name)
+        : std::runtime_error("Unknown subsystem: '" + std::string{name} + "'"), m_name(name) {}
 
     /// @return The name that was looked up.
     [[nodiscard]] const std::string& name() const noexcept { return m_name; }
@@ -115,6 +121,42 @@ PVLink buildWith(Materials& materials, [[maybe_unused]] Publishers& publishers) 
 // ── Generic consumers — these name no subsystem ─────────────────────────────
 
 /**
+ * @brief The names of the subsystems to place, for assembleGeometry().
+ *
+ * Converts implicitly from a braced list of names or from any range whose
+ * elements convert to std::string_view, such as a std::vector<std::string>.
+ * It only views the names, so it must not outlive them; as a parameter that
+ * is the case for the length of the call.
+ */
+class SubsystemSelection {
+   public:
+    /// No names: place every subsystem.
+    SubsystemSelection() = default;
+
+    /// @param names The names, e.g. `{"Target", "Magnet"}`.
+    SubsystemSelection(std::initializer_list<std::string_view> names) : m_names(names) {}
+
+    /// @param names A range of names, e.g. a std::vector<std::string>. Each
+    ///        element must have storage of its own that outlives the
+    ///        selection, so a single-pass range (which may reuse one buffer,
+    ///        like std::ranges::istream_view) and a range that makes each name
+    ///        as a temporary std::string are rejected.
+    template <std::ranges::forward_range R>
+        requires std::convertible_to<std::ranges::range_reference_t<R>, std::string_view> &&
+                 (std::is_lvalue_reference_v<std::ranges::range_reference_t<R>> ||
+                  std::same_as<std::ranges::range_reference_t<R>, std::string_view>)
+    // Implicit, so that callers can pass their own container of names.
+    // NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor,misc-explicit-constructor,cppcoreguidelines-missing-std-forward)
+    SubsystemSelection(R&& names) : m_names(std::from_range, names) {}
+
+    /// The names, in the order given.
+    [[nodiscard]] std::span<const std::string_view> names() const noexcept { return m_names; }
+
+   private:
+    std::vector<std::string_view> m_names;
+};
+
+/**
  * @brief Assemble the world plus a selection of registered subsystems.
  *
  * The world (the registered subsystem whose descriptor sets isWorld) is always
@@ -131,8 +173,8 @@ PVLink buildWith(Materials& materials, [[maybe_unused]] Publishers& publishers) 
  * @throws std::runtime_error if no world is registered, if more than one is,
  *         or if a factory builds nothing.
  */
-[[nodiscard]] GeoIntrusivePtr<GeoPhysVol> assembleGeometry(
-    Publishers& publishers, const std::vector<std::string>& only = {});
+[[nodiscard]] GeoIntrusivePtr<GeoPhysVol> assembleGeometry(Publishers& publishers,
+                                                           const SubsystemSelection& only = {});
 
 /**
  * @brief As above, discarding whatever the subsystems publish.
@@ -140,8 +182,7 @@ PVLink buildWith(Materials& materials, [[maybe_unused]] Publishers& publishers) 
  * For building the geometry for simulation, where nothing reads the published
  * volumes.
  */
-[[nodiscard]] GeoIntrusivePtr<GeoPhysVol> assembleGeometry(
-    const std::vector<std::string>& only = {});
+[[nodiscard]] GeoIntrusivePtr<GeoPhysVol> assembleGeometry(const SubsystemSelection& only = {});
 
 /**
  * @brief Build a single subsystem on its own, in its local frame.
@@ -155,10 +196,10 @@ PVLink buildWith(Materials& materials, [[maybe_unused]] Publishers& publishers) 
  *         GeoIntrusivePtr to it.
  * @throws UnknownSubsystem if the name is not registered.
  */
-[[nodiscard]] PVLink buildSubsystem(const std::string& name, Publishers& publishers);
+[[nodiscard]] PVLink buildSubsystem(std::string_view name, Publishers& publishers);
 
 /// @brief As above, discarding whatever the subsystem publishes.
-[[nodiscard]] PVLink buildSubsystem(const std::string& name);
+[[nodiscard]] PVLink buildSubsystem(std::string_view name);
 
 /**
  * @brief The names of every registered subsystem, sorted.

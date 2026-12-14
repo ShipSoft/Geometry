@@ -66,9 +66,9 @@ double fibreDistance(int s1, int i1, int s2, int i2) {
 /// The intrusive pointer releases the tree however the test exits.
 struct HplBuild {
     Materials materials;
-    const GeoMaterial* al = materials.requireMaterial("Aluminium");
-    const GeoMaterial* ps = materials.requireMaterial("Polystyrene");
-    const GeoMaterial* air = materials.requireMaterial("Air");
+    GeoIntrusivePtr<const GeoMaterial> al = materials.requireMaterial("Aluminium");
+    GeoIntrusivePtr<const GeoMaterial> ps = materials.requireMaterial("Polystyrene");
+    GeoIntrusivePtr<const GeoMaterial> air = materials.requireMaterial("Air");
     GeoIntrusivePtr<GeoPhysVol> mother{new GeoPhysVol(new GeoLogVol(
         "mother", new GeoBox(gm(calo::kPlateXY), gm(calo::kPlateXY), gm(calo::kPlateXY)), air))};
 

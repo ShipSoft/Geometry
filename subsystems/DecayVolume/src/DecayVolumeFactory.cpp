@@ -23,11 +23,11 @@ using units::gm;
 DecayVolumeFactory::DecayVolumeFactory(Materials& materials) : m_materials(materials) {}
 
 GeoPhysVol* DecayVolumeFactory::build() {
-    const GeoMaterial* air = m_materials.requireMaterial(sbt::kAirMaterial);
-    const GeoMaterial* steel = m_materials.requireMaterial(sbt::kSteelMaterial);
-    const GeoMaterial* alMat = m_materials.requireMaterial(sbt::kWallMaterial);
-    const GeoMaterial* labMat = m_materials.requireMaterial(sbt::kScintillatorMaterial);
-    const GeoMaterial* helium = m_materials.requireMaterial(sbt::kHeliumMaterial);
+    const auto air = m_materials.requireMaterial(sbt::kAirMaterial);
+    const auto steel = m_materials.requireMaterial(sbt::kSteelMaterial);
+    const auto alMat = m_materials.requireMaterial(sbt::kWallMaterial);
+    const auto labMat = m_materials.requireMaterial(sbt::kScintillatorMaterial);
+    const auto helium = m_materials.requireMaterial(sbt::kHeliumMaterial);
 
     // ── Air container ────────────────────────────────────────────────────
     // The container is the experiment's fixed envelope allocation for the

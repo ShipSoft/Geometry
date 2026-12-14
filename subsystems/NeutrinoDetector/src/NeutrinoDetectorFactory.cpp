@@ -443,13 +443,13 @@ NeutrinoDetectorFactory::NeutrinoDetectorFactory(Materials& materials) : m_mater
 /// Resolve materials, create the air container, lay out the veto, target, MGC and
 /// HCAL in beam order (flush with the downstream end), and return it.
 GeoPhysVol* NeutrinoDetectorFactory::build() {
-    const GeoMaterial* air = m_materials.requireMaterial("Air");
-    const GeoMaterial* tungsten = m_materials.requireMaterial("Tungsten");
-    const GeoMaterial* silicon = m_materials.requireMaterial("Silicon");
-    const GeoMaterial* iron = m_materials.requireMaterial("Iron");
-    const GeoMaterial* steel = m_materials.requireMaterial("Steel316L");
-    const GeoMaterial* polystyrene = m_materials.requireMaterial("Polystyrene");
-    const GeoMaterial* pvt = m_materials.requireMaterial("PVT");
+    const auto air = m_materials.requireMaterial("Air");
+    const auto tungsten = m_materials.requireMaterial("Tungsten");
+    const auto silicon = m_materials.requireMaterial("Silicon");
+    const auto iron = m_materials.requireMaterial("Iron");
+    const auto steel = m_materials.requireMaterial("Steel316L");
+    const auto polystyrene = m_materials.requireMaterial("Polystyrene");
+    const auto pvt = m_materials.requireMaterial("PVT");
 
     // The container is the union of its sections, one box per sub-detector.
     const GeoShape* container = nullptr;
