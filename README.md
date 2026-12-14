@@ -152,7 +152,7 @@ describes where it belongs, and registers itself:
 class FooFactory {
 public:
     explicit FooFactory(Materials& materials);
-    GeoPhysVol* build();
+    GeoIntrusivePtr<GeoPhysVol> build();
 
     // Self-description consumed by the assembler:
     // name, tree node, id, placement (x/y/z mm), and whether it is the world.

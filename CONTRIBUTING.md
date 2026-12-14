@@ -39,6 +39,34 @@ Thank you for your interest in contributing! As part of the SHiP Collaboration, 
    During iteration, `pixi run build` rebuilds incrementally without re-running ctest. Use `pixi run geometry` to regenerate the geometry database and `pixi run gdml` to export GDML.
 8. **Submission**: Open a Pull Request against the `main` branch. Ensure the CI passes.
 
+## Ownership of GeoModel objects
+
+Every GeoModel node (shapes, materials, logical and physical volumes, tags,
+transforms) derives from `RCBase` and is reference counted: it deletes itself
+when its last reference goes. Their destructors are protected, so they can
+only be created with `new` and never live on the stack. A fresh node has a
+count of zero and is leaked unless something takes a reference to it.
+`GeoIntrusivePtr<T>` holds such a reference, as `std::shared_ptr` would.
+
+Code in this repository follows the C++ Core Guidelines' rules for smart
+pointers (R.30 to R.37), applied to `GeoIntrusivePtr`:
+
+- **Create** nodes with `make_intrusive<T>(...)`, not `new`, and keep them in
+  `const auto` variables.
+- **Return** a node that a function creates as `GeoIntrusivePtr<T>`. The
+  caller owns it from then on.
+- **Take** a node that the function keeps (for example a material, shape or
+  logical volume that goes into a new node) as `const GeoIntrusivePtr<T>&`.
+  Take a node that the function only uses during the call, such as the mother
+  volume that it adds children to, as a reference (`GeoVPhysVol&`).
+
+`GeoIntrusivePtr` converts implicitly to a plain pointer, so
+`GeoPhysVol* volume = factory.build();` still compiles, but the volume is
+freed at the end of that statement and `volume` dangles. Keep the result in
+`const auto` instead. GeoModel's own functions that take plain pointers, such
+as `GeoLogVol`'s constructor, take their own reference, so passing a
+`GeoIntrusivePtr` to them is safe.
+
 ## Licensing
 
 This project is licensed under the **LGPL-3.0-or-later**. All contributions must be compatible with this license, and each new file must be covered by an SPDX identifier and copyright notice (see `REUSE.toml`).
