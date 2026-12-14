@@ -17,16 +17,16 @@ using SHiP::geometry::Materials;
 TEST_CASE("UBTHasSensitiveVolume", "[upstreamtagger]") {
     Materials materials;
     SHiP::geometry::UpstreamTaggerFactory factory(materials);
-    GeoVPhysVol* ubt = factory.build();
+    const auto ubt = factory.build();
     REQUIRE(ubt != nullptr);
-    CHECK(dynamic_cast<const GeoVFullPhysVol*>(ubt) != nullptr);
+    CHECK(dynamic_cast<const GeoVFullPhysVol*>(ubt.get()) != nullptr);
 }
 
 // The tile plane is built from seven abutting tile regions.
 TEST_CASE("UBTHasSevenRegions", "[upstreamtagger]") {
     Materials materials;
     SHiP::geometry::UpstreamTaggerFactory factory(materials);
-    GeoVPhysVol* ubt = factory.build();
+    const auto ubt = factory.build();
     REQUIRE(ubt != nullptr);
     CHECK(ubt->getNChildVols() == 7u);  // NOLINT(readability/check)
 }
@@ -41,7 +41,7 @@ TEST_CASE("UBTHasSevenRegions", "[upstreamtagger]") {
 TEST_CASE("UBTTileCount", "[upstreamtagger]") {
     Materials materials;
     SHiP::geometry::UpstreamTaggerFactory factory(materials);
-    GeoVPhysVol* ubt = factory.build();
+    const auto ubt = factory.build();
     REQUIRE(ubt != nullptr);
 
     unsigned int totalTiles = 0;

@@ -6,7 +6,8 @@
 #include "SHiP/geometry/SubsystemDescriptor.h"
 #include "SHiP/geometry/Units.h"
 
-class GeoVPhysVol;
+#include <GeoModelKernel/GeoFullPhysVol.h>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
 
 namespace SHiP::geometry {
 
@@ -78,9 +79,9 @@ class UpstreamTaggerFactory {
     }
     /**
      * @brief Build the UpstreamTagger geometry.
-     * @return Pointer to the GeoFullPhysVol tile-plane container.
+     * @return The GeoFullPhysVol tile-plane container.
      */
-    [[nodiscard]] GeoVPhysVol* build();
+    [[nodiscard]] GeoIntrusivePtr<GeoFullPhysVol> build();
 
     // ── Container envelope (mm) ─────────────────────────────────────────
     // The GDML statbox (440 × 640 × 16 cm). This is wider than the EDMS
