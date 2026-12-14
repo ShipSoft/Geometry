@@ -12,6 +12,7 @@
 #include <GeoModelKernel/GeoBox.h>
 #include <GeoModelKernel/GeoDefinitions.h>
 #include <GeoModelKernel/GeoIdentifierTag.h>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
 #include <GeoModelKernel/GeoNameTag.h>
 #include <GeoModelKernel/GeoPhysVol.h>
@@ -31,22 +32,22 @@ CalorimeterFactory::CalorimeterFactory(Materials& materials) : m_materials(mater
 
 // ── build ────────────────────────────────────────────────────────────────────
 
-GeoPhysVol* CalorimeterFactory::build() {
+GeoIntrusivePtr<GeoPhysVol> CalorimeterFactory::build() {
     const auto air = m_materials.requireMaterial("Air");
 
     // Fixed-size container — must match the SHiP subsystem envelope so that
     // the geometry consistency tests and the overlap check pass.
-    auto const* containerBox =
-        new GeoBox(gm(calo::kContainerHalfX), gm(calo::kContainerHalfY), gm(calo::kContainerHalfZ));
-    const auto* containerLog = new GeoLogVol("/SHiP/calorimeter", containerBox, air);
-    auto* containerPhys = new GeoPhysVol(containerLog);
+    const auto containerBox = make_intrusive<GeoBox>(
+        gm(calo::kContainerHalfX), gm(calo::kContainerHalfY), gm(calo::kContainerHalfZ));
+    const auto containerLog = make_intrusive<GeoLogVol>("/SHiP/calorimeter", containerBox, air);
+    const auto containerPhys = make_intrusive<GeoPhysVol>(containerLog);
 
     const double x0 = -0.5 * (calo::kModuleNX - 1) * gm(calo::kModulePitchX);
     const double y0 = -0.5 * (calo::kModuleNY - 1) * gm(calo::kModulePitchY);
 
     for (int iy = 0; iy < calo::kModuleNY; ++iy) {
         for (int ix = 0; ix < calo::kModuleNX; ++ix) {
-            buildStack(containerPhys, ix, iy, x0 + (ix * gm(calo::kModulePitchX)),
+            buildStack(*containerPhys, ix, iy, x0 + (ix * gm(calo::kModulePitchX)),
                        y0 + (iy * gm(calo::kModulePitchY)));
         }
     }
@@ -56,7 +57,10 @@ GeoPhysVol* CalorimeterFactory::build() {
 
 // ── buildStack ───────────────────────────────────────────────────────────────
 
-void CalorimeterFactory::buildStack(GeoPhysVol* container, int moduleX, int moduleY, double offsetX,
+// One flat sequencer over both sections; splitting it would scatter the shared
+// z cursor and layer counters.
+// NOLINTNEXTLINE(readability-function-size)
+void CalorimeterFactory::buildStack(GeoPhysVol& container, int moduleX, int moduleY, double offsetX,
                                     double offsetY) const {
     using calo::LayerCode;
 
@@ -80,18 +84,24 @@ void CalorimeterFactory::buildStack(GeoPhysVol* container, int moduleX, int modu
     const std::string moduleTag = std::format("_MX{}Y{}", moduleX, moduleY);
 
     // Reusable LogVols — GeoModel shares them across GeoPhysVol instances
-    auto* leadLog = new GeoLogVol("/SHiP/calorimeter/lead_plate" + moduleTag,
-                                  new GeoBox(0.5 * plateXY, 0.5 * plateXY, 0.5 * leadZ), leadMat);
-    auto* ironLog = new GeoLogVol("/SHiP/calorimeter/iron_plate" + moduleTag,
-                                  new GeoBox(0.5 * plateXY, 0.5 * plateXY, 0.5 * ironZ), ironMat);
-    auto* wideHLog = new GeoLogVol("/SHiP/calorimeter/wide_pvt_h" + moduleTag,
-                                   new GeoBox(0.5 * plateXY, 0.5 * wideW, 0.5 * scintZ), pvtMat);
-    auto* wideVLog = new GeoLogVol("/SHiP/calorimeter/wide_pvt_v" + moduleTag,
-                                   new GeoBox(0.5 * wideW, 0.5 * plateXY, 0.5 * scintZ), pvtMat);
-    auto* thinHLog = new GeoLogVol("/SHiP/calorimeter/thin_ps_h" + moduleTag,
-                                   new GeoBox(0.5 * plateXY, 0.5 * thinW, 0.5 * scintZ), psMat);
-    auto* thinVLog = new GeoLogVol("/SHiP/calorimeter/thin_ps_v" + moduleTag,
-                                   new GeoBox(0.5 * thinW, 0.5 * plateXY, 0.5 * scintZ), psMat);
+    const auto leadLog = make_intrusive<GeoLogVol>(
+        "/SHiP/calorimeter/lead_plate" + moduleTag,
+        make_intrusive<GeoBox>(0.5 * plateXY, 0.5 * plateXY, 0.5 * leadZ), leadMat);
+    const auto ironLog = make_intrusive<GeoLogVol>(
+        "/SHiP/calorimeter/iron_plate" + moduleTag,
+        make_intrusive<GeoBox>(0.5 * plateXY, 0.5 * plateXY, 0.5 * ironZ), ironMat);
+    const auto wideHLog = make_intrusive<GeoLogVol>(
+        "/SHiP/calorimeter/wide_pvt_h" + moduleTag,
+        make_intrusive<GeoBox>(0.5 * plateXY, 0.5 * wideW, 0.5 * scintZ), pvtMat);
+    const auto wideVLog = make_intrusive<GeoLogVol>(
+        "/SHiP/calorimeter/wide_pvt_v" + moduleTag,
+        make_intrusive<GeoBox>(0.5 * wideW, 0.5 * plateXY, 0.5 * scintZ), pvtMat);
+    const auto thinHLog = make_intrusive<GeoLogVol>(
+        "/SHiP/calorimeter/thin_ps_h" + moduleTag,
+        make_intrusive<GeoBox>(0.5 * plateXY, 0.5 * thinW, 0.5 * scintZ), psMat);
+    const auto thinVLog = make_intrusive<GeoLogVol>(
+        "/SHiP/calorimeter/thin_ps_v" + moduleTag,
+        make_intrusive<GeoBox>(0.5 * thinW, 0.5 * plateXY, 0.5 * scintZ), psMat);
 
     // z cursor: the layer stack is centred at z=0 in the container volume.
     double zCursor = -0.5 * gm(calo::kTotalStackZ);
@@ -99,14 +109,15 @@ void CalorimeterFactory::buildStack(GeoPhysVol* container, int moduleX, int modu
     int layerId = 0;  // monotonic identifier used for GeoIdentifierTag
 
     // Lambda: wrap a layer in a named air-box envelope inside the container
-    auto makeEnv = [&](const std::string& name, double halfZ, double zCenter) -> GeoPhysVol* {
-        const auto* envShape = new GeoBox(0.5 * plateXY, 0.5 * plateXY, halfZ);
-        const auto* envLog = new GeoLogVol(name + "_env", envShape, airMat);
-        auto* envPhys = new GeoPhysVol(envLog);
-        container->add(new GeoNameTag(name.c_str()));
-        container->add(new GeoIdentifierTag(layerId++));
-        container->add(new GeoTransform(GeoTrf::Translate3D(offsetX, offsetY, zCenter)));
-        container->add(envPhys);
+    auto makeEnv = [&](const std::string& name, double halfZ,
+                       double zCenter) -> GeoIntrusivePtr<GeoPhysVol> {
+        const auto envShape = make_intrusive<GeoBox>(0.5 * plateXY, 0.5 * plateXY, halfZ);
+        const auto envLog = make_intrusive<GeoLogVol>(name + "_env", envShape, airMat);
+        const auto envPhys = make_intrusive<GeoPhysVol>(envLog);
+        container.add(make_intrusive<GeoNameTag>(name));
+        container.add(make_intrusive<GeoIdentifierTag>(layerId++));
+        container.add(make_intrusive<GeoTransform>(GeoTrf::Translate3D(offsetX, offsetY, zCenter)));
+        container.add(envPhys);
         return envPhys;
     };
 
@@ -120,7 +131,7 @@ void CalorimeterFactory::buildStack(GeoPhysVol* container, int moduleX, int modu
     struct SectionDescriptor {
         std::string_view prefix;  // "ecal" or "hcal"
         std::span<const LayerCode> layerCodes;
-        GeoLogVol* absorberLog;
+        GeoIntrusivePtr<const GeoLogVol> absorberLog;
         double absorberHalfZ;
         bool absorberNeedsEnvelope;    // ECAL lead: true, HCAL iron: false
         bool incrementGlobalOnAirGap;  // ECAL: false, HCAL: true
@@ -139,20 +150,20 @@ void CalorimeterFactory::buildStack(GeoPhysVol* container, int moduleX, int modu
                 case LayerCode::Absorber: {
                     if (sec.absorberNeedsEnvelope) {
                         const auto volumeName = std::format("{}_lead{}", basePath, moduleTag);
-                        auto* env =
+                        const auto env =
                             makeEnv(volumeName, sec.absorberHalfZ, zCursor + sec.absorberHalfZ);
-                        env->add(new GeoNameTag(volumeName.c_str()));
-                        env->add(new GeoIdentifierTag(0));
-                        env->add(new GeoTransform(GeoTrf::Translate3D(0, 0, 0)));
-                        env->add(new GeoPhysVol(sec.absorberLog));
+                        env->add(make_intrusive<GeoNameTag>(volumeName));
+                        env->add(make_intrusive<GeoIdentifierTag>(0));
+                        env->add(make_intrusive<GeoTransform>(GeoTrf::Translate3D(0, 0, 0)));
+                        env->add(make_intrusive<GeoPhysVol>(sec.absorberLog));
                     } else {
                         const auto volumeName =
                             std::format("{}_iron_{}{}", basePath, absorberIdx, moduleTag);
-                        container->add(new GeoNameTag(volumeName.c_str()));
-                        container->add(new GeoIdentifierTag(layerId++));
-                        container->add(new GeoTransform(
+                        container.add(make_intrusive<GeoNameTag>(volumeName));
+                        container.add(make_intrusive<GeoIdentifierTag>(layerId++));
+                        container.add(make_intrusive<GeoTransform>(
                             GeoTrf::Translate3D(offsetX, offsetY, zCursor + sec.absorberHalfZ)));
-                        container->add(new GeoPhysVol(sec.absorberLog));
+                        container.add(make_intrusive<GeoPhysVol>(sec.absorberLog));
                     }
                     zCursor += 2.0 * sec.absorberHalfZ;
                     ++absorberIdx;
@@ -162,8 +173,8 @@ void CalorimeterFactory::buildStack(GeoPhysVol* container, int moduleX, int modu
                 case LayerCode::WidePVT_H: {
                     const auto volumeName =
                         std::format("{}_sl{}_wide_pvt_h{}", basePath, scintLayerIdx, moduleTag);
-                    auto* env = makeEnv(volumeName, 0.5 * scintZ, zCursor + (0.5 * scintZ));
-                    calo_bar::placeLayer(env, wideHLog, calo::kWidePVTBarPitch,
+                    const auto env = makeEnv(volumeName, 0.5 * scintZ, zCursor + (0.5 * scintZ));
+                    calo_bar::placeLayer(*env, wideHLog, calo::kWidePVTBarPitch,
                                          calo::kWidePVTBarCount, 0.0 * units::mm, volumeName,
                                          iWideH, BarAxis::AlongY, moduleTag);
                     zCursor += scintZ;
@@ -175,8 +186,8 @@ void CalorimeterFactory::buildStack(GeoPhysVol* container, int moduleX, int modu
                 case LayerCode::WidePVT_V: {
                     const auto volumeName =
                         std::format("{}_sl{}_wide_pvt_v{}", basePath, scintLayerIdx, moduleTag);
-                    auto* env = makeEnv(volumeName, 0.5 * scintZ, zCursor + (0.5 * scintZ));
-                    calo_bar::placeLayer(env, wideVLog, calo::kWidePVTBarPitch,
+                    const auto env = makeEnv(volumeName, 0.5 * scintZ, zCursor + (0.5 * scintZ));
+                    calo_bar::placeLayer(*env, wideVLog, calo::kWidePVTBarPitch,
                                          calo::kWidePVTBarCount, 0.0 * units::mm, volumeName,
                                          iWideV, BarAxis::AlongX, moduleTag);
                     zCursor += scintZ;
@@ -188,8 +199,8 @@ void CalorimeterFactory::buildStack(GeoPhysVol* container, int moduleX, int modu
                 case LayerCode::ThinPS_H: {
                     const auto volumeName =
                         std::format("{}_sl{}_thin_ps_h{}", basePath, scintLayerIdx, moduleTag);
-                    auto* env = makeEnv(volumeName, 0.5 * scintZ, zCursor + (0.5 * scintZ));
-                    calo_bar::placeLayer(env, thinHLog, calo::kThinPSBarPitch,
+                    const auto env = makeEnv(volumeName, 0.5 * scintZ, zCursor + (0.5 * scintZ));
+                    calo_bar::placeLayer(*env, thinHLog, calo::kThinPSBarPitch,
                                          calo::kThinPSBarCount, 0.0 * units::mm, volumeName, iThinH,
                                          BarAxis::AlongY, moduleTag);
                     zCursor += scintZ;
@@ -201,8 +212,8 @@ void CalorimeterFactory::buildStack(GeoPhysVol* container, int moduleX, int modu
                 case LayerCode::ThinPS_V: {
                     const auto volumeName =
                         std::format("{}_sl{}_thin_ps_v{}", basePath, scintLayerIdx, moduleTag);
-                    auto* env = makeEnv(volumeName, 0.5 * scintZ, zCursor + (0.5 * scintZ));
-                    calo_bar::placeLayer(env, thinVLog, calo::kThinPSBarPitch,
+                    const auto env = makeEnv(volumeName, 0.5 * scintZ, zCursor + (0.5 * scintZ));
+                    calo_bar::placeLayer(*env, thinVLog, calo::kThinPSBarPitch,
                                          calo::kThinPSBarCount, 0.0 * units::mm, volumeName, iThinV,
                                          BarAxis::AlongX, moduleTag);
                     zCursor += scintZ;
@@ -214,8 +225,8 @@ void CalorimeterFactory::buildStack(GeoPhysVol* container, int moduleX, int modu
                 case LayerCode::FibreHPL_Y: {
                     const auto volumeName =
                         std::format("{}_sl{}_hpl_y{}", basePath, scintLayerIdx, moduleTag);
-                    auto* env = makeEnv(volumeName, 0.5 * hplZ, zCursor + (0.5 * hplZ));
-                    calo_fibre_hp::buildLayer(env, alMat, psMat, volumeName, 0.0 * units::mm, iHPL,
+                    const auto env = makeEnv(volumeName, 0.5 * hplZ, zCursor + (0.5 * hplZ));
+                    calo_fibre_hp::buildLayer(*env, alMat, psMat, volumeName, 0.0 * units::mm, iHPL,
                                               calo::kPlateXY, calo::kHplThickness,
                                               calo::kFiberDiameter, calo::kFiberCoreDiameter, true,
                                               moduleTag);
@@ -228,8 +239,8 @@ void CalorimeterFactory::buildStack(GeoPhysVol* container, int moduleX, int modu
                 case LayerCode::FibreHPL_X: {
                     const auto volumeName =
                         std::format("{}_sl{}_hpl_x{}", basePath, scintLayerIdx, moduleTag);
-                    auto* env = makeEnv(volumeName, 0.5 * hplZ, zCursor + (0.5 * hplZ));
-                    calo_fibre_hp::buildLayer(env, alMat, psMat, volumeName, 0.0 * units::mm, iHPL,
+                    const auto env = makeEnv(volumeName, 0.5 * hplZ, zCursor + (0.5 * hplZ));
+                    calo_fibre_hp::buildLayer(*env, alMat, psMat, volumeName, 0.0 * units::mm, iHPL,
                                               calo::kPlateXY, calo::kHplThickness,
                                               calo::kFiberDiameter, calo::kFiberCoreDiameter, false,
                                               moduleTag);
