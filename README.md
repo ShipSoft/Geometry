@@ -1,6 +1,7 @@
 # SHiP Geometry
 
 [![Build and Test](https://github.com/ShipSoft/Geometry/actions/workflows/build-test.yml/badge.svg)](https://github.com/ShipSoft/Geometry/actions/workflows/build-test.yml)
+[![codecov](https://codecov.io/gh/ShipSoft/Geometry/graph/badge.svg)](https://codecov.io/gh/ShipSoft/Geometry)
 
 This repository contains the SHiP experiment geometry implementation using GeoModel.
 
