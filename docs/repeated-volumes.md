@@ -16,6 +16,50 @@ patterns that waste memory, and how to fix them.
 The numbers below were measured on the SHiP geometry with GeoModel 6.33 and
 Geant4 11.4.3, in #151, #152 and #153.
 
+## Volumes in the geometry, or segments in the digitisation
+
+Before deciding how to build many small volumes, decide whether they need to
+be volumes at all. A detector's readout is almost always finer than its
+geometry needs to be. The geometry has to describe the materials that
+particles cross. The readout segments (strips, pixels, pads, the fibres
+grouped into one SiPM channel) can be computed from where a hit lies, which
+is the digitisation's job.
+
+Build the pieces as volumes when the material changes between them on a
+scale that matters to the particles, for example:
+
+- scintillating fibres with gaps, cladding or glue between them, where the
+  path through scintillator depends on where a particle crosses;
+- absorber and active layers that alternate, as in a sampling calorimeter;
+- frames, supports and dead material inside the active area.
+
+Leave the segmentation to the digitisation when the segments are the same
+material and touch, so that one volume of that material is physically the
+same thing:
+
+- strips or pixels of a silicon plane;
+- pads or cells read out from one continuous scintillator or gas volume.
+
+The neutrino detector has both. Each silicon plane of its target is a single
+box, so its strips are for the digitisation to assign from the hit position
+in the plane. The fibre planes of its HCAL are built fibre by fibre, because
+a plane of round fibres is not a uniform slab; grouping the fibres into
+readout channels is again left to the digitisation.
+
+Every volume Geant4 navigates costs memory, and every boundary limits a step,
+so splitting a uniform volume into segments makes the simulation slower
+without changing what it simulates. Doing the segmentation in the
+digitisation also keeps the readout layout (pitch, gaps between segments,
+channel numbering) in one place, where it can change without a new geometry
+release. In return, the digitisation needs the hit position in the local
+frame of the volume, and the segmentation constants must match the real
+detector. If the dead areas between segments matter only as inefficiency,
+model them in the digitisation; if they are passive material that particles
+cross, they belong in the geometry.
+
+When the pieces do have to be volumes, the rest of this page describes how
+to build them without paying for every copy.
+
 ## How GeoModel and Geant4 store repeated volumes
 
 Every placement in a GeoModel tree is a sequence of nodes added to the
