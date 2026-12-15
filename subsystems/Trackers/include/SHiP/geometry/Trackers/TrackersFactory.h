@@ -188,7 +188,8 @@ class TrackersFactory {
     GeoPhysVol* buildStraw();
 
     /// Lazily-built shared straw subtree (see buildStraw()).
-    GeoPhysVol* m_strawPhys = nullptr;
+    /// Owning, so that it outlives the trees built with it.
+    GeoIntrusivePtr<GeoPhysVol> m_strawPhys;
 
     /**
      * @brief Build the inert TrackerMagnet marker volume (air-filled box).
