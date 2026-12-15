@@ -326,7 +326,7 @@ GeoPhysVol* TrackersFactory::buildStraw() {
     // shared log volumes and shapes) is built once and reused; sub-layers place
     // it via GeoSerialTransformer.
     if (m_strawPhys) {
-        return m_strawPhys;
+        return m_strawPhys.get();
     }
 
     const GeoMaterial* mylar = m_materials.requireMaterial("Mylar");

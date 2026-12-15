@@ -132,7 +132,9 @@ PVLink buildSubsystem(const std::string& name, Publishers& publishers) {
     // Published into `staged` first, as in assembleGeometry().
     Publishers staged;
     PVLink built = info.build(materials, staged);
-    publishers.merge(std::move(staged));
+    if (built) {
+        publishers.merge(std::move(staged));
+    }
     return built;
 }
 PVLink buildSubsystem(const std::string& name) {
