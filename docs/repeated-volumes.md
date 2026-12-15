@@ -234,9 +234,11 @@ touchable history in Geant4:
   that is where the layer and module now live. Make the copy number unique
   across the whole subsystem, not just within a module, and provide a
   function that decodes it. In the calorimeter (#151),
-  `calo::layerCopyNumber(module, layer)` is `module * 1000 + layer`. A
-  number that restarts in every module leaves the module recoverable only
-  by parsing the name.
+  `calo::layerCopyNumber(module, layer)` is `module * 1000 + layer`. When
+  the layers sit directly in the subsystem, a number that restarts in every
+  module leaves the module recoverable only by parsing the name. If each
+  module stays a numbered ancestor of its layers, the layer number can
+  restart: `GetCopyNumber(depth)` at the two depths gives both.
 - Place the shared volume directly, without a wrapper around it. An air
   envelope of the same size adds a level and a volume, and the copy number
   ends up on the wrapper rather than on the volume that holds the children. In
@@ -251,8 +253,10 @@ touchable history in Geant4:
   first slot's layer and module for every hit, and nothing shows that it
   went wrong. Hits have to be identified through the touchable history
   (`GetCopyNumber(depth)` / `GetVolume(depth)`).
-- Shared slots cannot differ from each other. Misaligning one layer or
-  marking dead channels in it means giving that layer a volume of its own.
+- Shared slots cannot differ inside. Moving or tilting one whole layer only
+  needs its own placement transform, but changing what is inside one layer,
+  such as the position of a daughter or a dead channel, means giving that
+  layer a volume of its own.
 - Changing names that the simulation or digitisation match on is a breaking
   change. Mark the commit with `!` and say in the pull request what changed,
   so that the downstream code can be checked.
@@ -269,10 +273,18 @@ build_geometry --standalone NeutrinoDetector -o snd.db
 gmclash -g snd.db -n 10 -o snd.json | grep -E "Size of G4|Number of volumes"
 ```
 
-`G4PhysicalVolumeStore` and `G4LogicalVolumeStore` should fall, while
-`Number of volumes ... in tree` stays the same: Geant4 must still see every
-volume. The overlap check (`ctest -R OverlapCheck`) should report the same
-clashes.
+What should change depends on the change:
+
+- Sharing volumes (anti-patterns 1 and 2): `G4PhysicalVolumeStore` and
+  `G4LogicalVolumeStore` fall, while `Number of volumes ... in tree` stays
+  the same: Geant4 must still see every volume. Sharing only the logical
+  volume (anti-pattern 4) shrinks `G4LogicalVolumeStore` alone.
+- A serial transformer alone (anti-pattern 3): all three stay the same;
+  only the database gets smaller.
+- Removing wrapper volumes: the tree loses one volume per wrapper
+  placement, and the stores lose the wrappers.
+
+The overlap check (`ctest -R OverlapCheck`) should report the same clashes.
 
 ### Check that navigation is unchanged
 
