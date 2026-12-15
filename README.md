@@ -214,7 +214,7 @@ saves it with the tree (`include/SHiP/geometry/WritePublished.h`):
 
 ```cpp
 SHiP::geometry::Publishers publishers;
-GeoPhysVol* world = SHiP::geometry::assembleGeometry(publishers);
+const auto world = SHiP::geometry::assembleGeometry(publishers);
 GeoModelIO::WriteGeoModel writer{db};
 world->exec(&writer);
 SHiP::geometry::savePublished(writer, publishers);
