@@ -284,7 +284,12 @@ What should change depends on the change:
 - Removing wrapper volumes: the tree loses one volume per wrapper
   placement, and the stores lose the wrappers.
 
-The overlap check (`ctest -R OverlapCheck`) should report the same clashes.
+The overlap check (`ctest --test-dir build -R OverlapCheck`) should still
+pass, but passing does not mean the clashes are the same. It matches clashes
+by volume name only and only warns when one gets deeper, so a known volume
+that now overlaps a different partner, or more deeply, still passes. Compare
+`build/gmclash_report.json` from before and after the change as well; each
+run overwrites it, so copy the old one aside first.
 
 ### Check that navigation is unchanged
 
