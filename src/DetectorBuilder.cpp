@@ -32,6 +32,11 @@
 #include <utility>
 #include <vector>
 namespace SHiP::geometry {
+std::map<std::string, SubsystemInfo, std::less<>>& registry() {
+    static std::map<std::string, SubsystemInfo, std::less<>> instance;
+    return instance;
+}
+
 namespace {
 
 using Registry = std::map<std::string, SubsystemInfo, std::less<>>;
