@@ -43,15 +43,17 @@ struct SubsystemInfo {
 /**
  * @brief The global subsystem registry.
  *
- * A Meyers singleton (function-local static in an inline function) so it is
- * a single shared instance across all translation units and is guaranteed to
- * exist before any static registration runs. No file names any subsystem;
- * subsystems add themselves via REGISTER_SUBSYSTEM.
+ * A Meyers singleton, so it exists before any static registration runs. No
+ * file names any subsystem; subsystems add themselves via REGISTER_SUBSYSTEM.
+ *
+ * Defined once in the ship_geometry library rather than inline here: each
+ * subsystem is its own shared library, and an inline function's static would
+ * only be one instance if every library exported it. Built with
+ * -fvisibility-inlines-hidden, as conda-forge does, macOS keeps a private copy
+ * in each library, so the subsystems registered into copies that
+ * assembleGeometry() never saw.
  */
-inline std::map<std::string, SubsystemInfo, std::less<>>& registry() {
-    static std::map<std::string, SubsystemInfo, std::less<>> instance;
-    return instance;
-}
+std::map<std::string, SubsystemInfo, std::less<>>& registry();
 
 /**
  * @brief Add a subsystem to the registry.
