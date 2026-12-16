@@ -27,12 +27,17 @@ class Materials;
  *   (integration layout 2026-2, EDMS 3287817 v2)
  * Station envelope (GDML statbox): half 3000 × 3430 × 500 mm.
  *
- * Each station envelope is filled with 4 stereo views. A view is a material
- * frame (FairShip-style hollow rectangle) enclosing a staggered double
- * sub-layer of straw tubes:
+ * Each station envelope holds 4 views, y, u, v, y, following the DSST design
+ * (CERN-SPSC-2026-035, EDMS 3296526). A view is a material frame
+ * (FairShip-style hollow rectangle) enclosing a staggered double sub-layer of
+ * straw tubes, built from modules of 16 straws:
  * - Straw: 20 mm outer diameter, 4 m long, horizontal (along X).
  * - Wall:  30 µm Mylar; fill: Ar/CO₂ 70/30 by mass.
- * - View stereo angles about the beam axis Z: +2.3°, -2.3°, +2.3°, -2.3°.
+ * - Sub-layer: 19 modules, 304 straws.
+ * - y views: modules horizontal, stacked 320 mm apart.
+ * - u, v views: each module tilted by ±atan(32/400) = ±4.57° about the beam
+ *   axis (one module height over the straw length) and stacked as a
+ *   staircase, 321 mm apart vertically.
  *
  * The spectrometer dipole between stations 2 and 3 is a separate subsystem
  * (see subsystems/Magnet) and is intentionally not described here.
@@ -69,22 +74,37 @@ class TrackersFactory {
     // ── Straw / view geometry constants ─────────────────────────────────
 
     static constexpr int s_nStations = 4;
-    static constexpr int s_nViews = 4;      ///< stereo views per station
+    static constexpr int s_nViews = 4;      ///< views per station: y, u, v, y
     static constexpr int s_nSubLayers = 2;  ///< staggered straw layers per view
 
     static constexpr auto s_strawRadius = 10.0 * units::mm;     ///< 1 cm radius (2 cm diam)
     static constexpr auto s_strawLength = 4000.0 * units::mm;   ///< 4 m, along X
     static constexpr auto s_wallThickness = 0.030 * units::mm;  ///< 30 µm Mylar wall
 
-    /// Active aperture inside a view frame (X = straw length region, Y = pitch).
-    static constexpr auto s_apertureX = 4000.0 * units::mm;
-    static constexpr auto s_apertureY = 6000.0 * units::mm;
+    static constexpr int s_strawsPerModule = 16;     ///< straws per module and sub-layer
+    static constexpr int s_modulesPerSubLayer = 19;  ///< modules stacked in Y per sub-layer
+    static constexpr int s_nStraws = s_strawsPerModule * s_modulesPerSubLayer;  ///< 304
 
-    /// Straws per sub-layer (aperture height / straw diameter).
-    static constexpr int s_nStraws =
-        static_cast<int>(units::ratio(s_apertureY / (2.0 * s_strawRadius)));
+    /// Height of a module: its straws side by side, one diameter apart.
+    static constexpr auto s_moduleHeight = s_strawsPerModule * 2.0 * s_strawRadius;  // 320 mm
 
-    static constexpr auto s_stereoAngleDeg = 2.3 * units::deg;  ///< |stereo angle| per view
+    /// Tangent of the stereo angle: a stereo module rises by one module height
+    /// over the straw length, so the angle is atan(32/400) = 4.57°.
+    static constexpr double s_stereoTan = units::ratio(s_moduleHeight / s_strawLength);
+
+    /// Stereo sign of each view about the beam axis: y, u (+), v (-), y.
+    /// The order and signs follow FairShip's strawtubes.
+    static constexpr std::array<int, s_nViews> s_viewStereoSign = {0, +1, -1, 0};
+
+    /// View centres along the beam, relative to the station centre. Proposed
+    /// by the DSST design, not final.
+    static constexpr std::array<units::LengthMm, s_nViews> s_viewZ = {
+        -150.0 * units::mm, -50.0 * units::mm, 50.0 * units::mm, 150.0 * units::mm};
+
+    /// Frame aperture: the straw length plus room for a tilted module in X;
+    /// in Y, room for the stereo staircase, which reaches |y| = 3219 mm.
+    static constexpr auto s_apertureX = 4030.0 * units::mm;
+    static constexpr auto s_apertureY = 6450.0 * units::mm;
 
     // View frame (FairShip-style hollow rectangle).
     static constexpr auto s_frameBarX = 100.0 * units::mm;  ///< frame bar width in X
@@ -120,8 +140,6 @@ class TrackersFactory {
     static constexpr auto s_containerHalfZ = (s_station4Z - s_station1Z) / 2.0 + s_halfZ;
     static constexpr auto s_containerCentreZ = (s_station1Z + s_station4Z) / 2.0;
 
-    static_assert(s_nStraws * 2.0 * s_strawRadius == s_apertureY,
-                  "the aperture must hold a whole number of straws");
     static_assert(s_station1Z + s_halfZ <= s_station2Z - s_halfZ &&
                       s_station2Z + s_halfZ <= s_station3Z - s_halfZ &&
                       s_station3Z + s_halfZ <= s_station4Z - s_halfZ,
@@ -136,17 +154,17 @@ class TrackersFactory {
     // ── Internal builders ───────────────────────────────────────────────
 
     /**
-     * @brief Build one station envelope and place its 4 stereo views.
+     * @brief Build one station envelope and place its 4 views.
      * @param stationIndex 0-based station index (0..3).
      * @return The station envelope physical volume.
      */
     GeoPhysVol* buildStation(int stationIndex);
 
     /**
-     * @brief Build one stereo view: a frame plus two staggered sub-layers.
+     * @brief Build one view: a frame plus two staggered sub-layers.
      * @param stationIndex 0-based parent station index, used for unique names.
      * @param viewIndex    0-based view index within the station (0..3).
-     * @return The (unrotated) view physical volume.
+     * @return The view physical volume.
      */
     GeoPhysVol* buildView(int stationIndex, int viewIndex);
 
@@ -158,7 +176,8 @@ class TrackersFactory {
     GeoPhysVol* buildFrame(int stationIndex, int viewIndex);
 
     /**
-     * @brief Build one sub-layer of s_nStraws parallel straws.
+     * @brief Build one sub-layer of s_modulesPerSubLayer modules, tilted by the
+     *        stereo angle of its view.
      * @param stationIndex 0-based parent station index, used for unique names.
      * @param viewIndex    0-based parent view index.
      * @param shifted      true for the half-pitch-staggered sub-layer.
@@ -166,9 +185,18 @@ class TrackersFactory {
     GeoPhysVol* buildSubLayer(int stationIndex, int viewIndex, bool shifted);
 
     /**
+     * @brief Return the shared module: s_strawsPerModule straws side by side in
+     *        an air box. Built once and reused, since every module is identical.
+     */
+    GeoPhysVol* buildModule();
+
+    /// Lazily-built shared module (see buildModule()).
+    GeoPhysVol* m_modulePhys = nullptr;
+
+    /**
      * @brief Return the shared straw subtree: a Mylar wall cylinder with a gas
      *        core. Built once and reused, since every straw is identical; the
-     *        sub-layers place it many times via GeoSerialTransformer.
+     *        module places it s_strawsPerModule times via GeoSerialTransformer.
      */
     GeoPhysVol* buildStraw();
 
