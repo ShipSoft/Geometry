@@ -45,6 +45,7 @@ struct ConfigurationSlots {
 };
 constexpr std::array kConfigurationSlots{
     ConfigurationSlots{.name = "hcal-ship-v1", .slots = layout::kSlots},
+    ConfigurationSlots{.name = "hcal-lhcb-v1", .slots = layout::kSlotsHcalLhcb},
 };
 
 // The slots of a configuration, empty if the table above does not list it.

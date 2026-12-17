@@ -5,6 +5,8 @@
 
 #include "SHiP/geometry/Calorimeter/CalorimeterConstants.h"
 #include "SHiP/geometry/Calorimeter/CalorimeterFactory.h"
+#include "SHiP/geometry/CalorimeterLhcb/CalorimeterLhcbConstants.h"
+#include "SHiP/geometry/CalorimeterLhcb/CalorimeterLhcbFactory.h"
 #include "SHiP/geometry/Cavern/CavernFactory.h"
 #include "SHiP/geometry/DecayVolume/DecayVolumeFactory.h"
 #include "SHiP/geometry/DecayVolume/SBTConstants.h"
@@ -33,6 +35,9 @@
  * are read from the factories, so resizing a container is checked here as
  * well. Known deviations are bounded: each fails the build both when it is
  * fixed and when it gets worse.
+ *
+ * The checks run for every configuration of Configurations.h: kSlots is the
+ * default one, and the others are listed behind it.
  *
  * Coordinates are in the world frame, whose origin is the front face of the
  * first target disk.
@@ -116,10 +121,20 @@ inline constexpr Slot kTimingDetector = slotOf<TimingDetectorFactory>(
 inline constexpr Slot kCalorimeter =
     slotOf<CalorimeterFactory>(calo::kContainerHalfX, calo::kContainerHalfY, calo::kContainerHalfZ);
 
-/// All subsystems, in placement order (upstream to downstream).
+/// Takes the place of kCalorimeter in the configuration hcal-lhcb-v1.
+inline constexpr Slot kCalorimeterLhcb = slotOf<CalorimeterLhcbFactory>(
+    calo_lhcb::kContainerHalfX, calo_lhcb::kContainerHalfY, calo_lhcb::kContainerHalfZ);
+
+/// The subsystems of hcal-ship-v1, the default configuration, in placement
+/// order (upstream to downstream).
 inline constexpr std::array kSlots{kTarget,         kMuonShield,     kNeutrinoDetector,
                                    kUpstreamTagger, kDecayVolume,    kTrackers,
                                    kMagnet,         kTimingDetector, kCalorimeter};
+
+/// The subsystems of hcal-lhcb-v1, in the same order.
+inline constexpr std::array kSlotsHcalLhcb{kTarget,         kMuonShield,     kNeutrinoDetector,
+                                           kUpstreamTagger, kDecayVolume,    kTrackers,
+                                           kMagnet,         kTimingDetector, kCalorimeterLhcb};
 
 /// Two containers that overlap, although Geant4 does not support overlapping
 /// siblings. Known deviations, each tracked in an issue: the overlap must lie
@@ -258,6 +273,14 @@ static_assert(checks::firstFailure(kSlots,
                                        return checks::contains(kWorld, s.box());
                                    }) == checks::npos,
               "a subsystem container reaches outside the world volume");
+// The same for hcal-lhcb-v1. The known overlaps and cut-outs below are between
+// subsystems that both configurations have, so kSlots covers them.
+static_assert(firstOutOfOrder(kSlotsHcalLhcb) == checks::npos,
+              "hcal-lhcb-v1: subsystem centres must not decrease along the beam");
+static_assert(firstUnexpectedOverlap(kSlotsHcalLhcb) == checks::npos,
+              "hcal-lhcb-v1: two subsystem containers overlap unexpectedly");
+static_assert(checks::contains(kWorld, kCalorimeterLhcb.box()),
+              "the LHCb-type calorimeter container reaches outside the world volume");
 static_assert(checks::firstFailure(kKnownOverlaps,
                                    [](const KnownOverlap& known) {
                                        for (const auto& a : kSlots) {
@@ -322,6 +345,8 @@ static_assert(checks::firstFailure(kSlots,
                                        return isInCavity(s) || s.path == kCalorimeter.path;
                                    }) == checks::npos,
               "a subsystem container reaches into the cavern rock");
+static_assert(isInCavity(kCalorimeterLhcb),
+              "the LHCb-type calorimeter container reaches into the cavern rock");
 // Known deviation (#120): the ECN3 floor is 3.364 m below the beam, and the
 // calorimeter container, centred on the beam, is taller than that allows. Its
 // half-height of 3.5 m (the EDMS envelope) reaches 136 mm into the floor,
@@ -395,6 +420,8 @@ static_assert(fitsEnvelopeZ(kCalorimeter, detail::kCalorimeterRegion),
               "the calorimeter container is outside its EDMS envelope along z");
 static_assert(fitsEnvelopeXY(kCalorimeter, detail::kCalorimeterRegion),
               "the calorimeter container is outside its EDMS envelope transversely");
+static_assert(fitsEnvelopeXY(kCalorimeterLhcb, detail::kCalorimeterRegion),
+              "the LHCb-type calorimeter container is outside its EDMS envelope transversely");
 
 // Known deviations from the EDMS envelopes (#120). Each is bounded by its
 // current size: if one is fixed, assert the positive check above instead; if
@@ -432,6 +459,17 @@ static_assert(fitsEnvelopeXY(kTrackers, detail::kTrackerRegion, detail::zero, kT
               "the trackers container exceeds the EDMS envelope by more than kTrackersExcessY");
 static_assert(fitsEnvelopeZ(kTimingDetector, envelopes::kTimingDetector),
               "the timing detector container is outside its EDMS envelope along z");
+// The calorimeter of hcal-lhcb-v1 starts with the EDMS envelope, but is 5.62 m
+// deep where that has 2.90 m: the LHCb modules alone are 1.66 m long, and there
+// is 2 m of iron around them. Nothing stands behind it in the hall.
+inline constexpr auto kCalorimeterLhcbOverrun = 2722.0 * detail::mm;  // 2721 mm
+static_assert(detail::kCalorimeterRegion.zStart - 1e-6 * detail::mm <= kCalorimeterLhcb.zSpan().lo,
+              "the LHCb-type calorimeter starts in front of its EDMS envelope");
+static_assert(!fitsEnvelopeZ(kCalorimeterLhcb, detail::kCalorimeterRegion),
+              "the LHCb-type calorimeter now fits the EDMS envelope: assert fitsEnvelopeZ instead");
+static_assert(fitsEnvelopeZ(kCalorimeterLhcb, detail::kCalorimeterRegion, kCalorimeterLhcbOverrun),
+              "the LHCb-type calorimeter exceeds the EDMS envelope by more than "
+              "kCalorimeterLhcbOverrun");
 
 // ── Trackers against their neighbours ──────────────────────────────────
 
