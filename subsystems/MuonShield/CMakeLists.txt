@@ -9,5 +9,5 @@ ship_add_subsystem(MuonShield)
 target_include_directories(
     ship_geometry_muonshield
     PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/subsystems/NeutrinoDetector/include>
+        $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/subsystems/NeutrinoDetector/include>
 )
