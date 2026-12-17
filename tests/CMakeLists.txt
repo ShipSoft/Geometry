@@ -41,11 +41,22 @@ add_test(
     NAME BuildAndReadBack
     COMMAND
         bash -c
-        "$<TARGET_FILE:build_geometry> -o ship_test_readback.db &&
-    $<TARGET_FILE:validate_geometry> ship_test_readback.db"
+        "\"$<TARGET_FILE:build_geometry>\" -o ship_test_readback.db &&
+    \"$<TARGET_FILE:validate_geometry>\" ship_test_readback.db"
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
 )
 set_tests_properties(BuildAndReadBack PROPERTIES FIXTURES_SETUP geometry_db)
+
+# validate_geometry must fail on a missing database, and must not create it.
+# Require status 1: a crash, or a binary that does not start (126/127), would
+# also leave no file behind.
+add_test(
+    NAME ValidateRejectsMissingDb
+    COMMAND
+        bash -c
+        "\"$<TARGET_FILE:validate_geometry>\" does_not_exist.db; test $? -eq 1 && test ! -e does_not_exist.db"
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+)
 
 # Overlap check: run gmclash (Geant4 CheckOverlaps) on the geometry that
 # BuildAndReadBack wrote, and compare its report with known_clashes.json. With
