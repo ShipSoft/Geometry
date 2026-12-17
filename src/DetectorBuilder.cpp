@@ -7,9 +7,10 @@
 // that the subsystem libraries stay linked; see src/CMakeLists.txt.
 #include "SHiP/geometry/DetectorBuilder.h"
 
-// Not used here: included so the library build runs the layout static_asserts
-// against the descriptors the registry places from.
+// Layout.h is not used here: included so the library build runs the layout
+// static_asserts against the descriptors the registry places from.
 #include "LinkSubsystems.h"
+#include "SHiP/geometry/Configurations.h"
 #include "SHiP/geometry/Layout.h"
 #include "SHiP/geometry/Materials.h"
 #include "SHiP/geometry/Placement.h"
@@ -21,9 +22,12 @@
 #include <algorithm>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 namespace SHiP::geometry {
-GeoPhysVol* assembleGeometry(const std::vector<std::string>& only) {
+namespace {
+// The world with exactly the subsystems named in `only` placed in it.
+GeoPhysVol* assembleSelection(const std::vector<std::string>& only) {
     detail::linkSubsystems();
     auto& reg = registry();
     // Validate any requested names up front, so a typo fails clearly rather
@@ -53,15 +57,15 @@ GeoPhysVol* assembleGeometry(const std::vector<std::string>& only) {
     if (!worldInfo) {
         throw std::runtime_error("No world (isWorld) subsystem is registered");
     }
-    // Gather the selected non-world subsystems (all, if none requested), then
-    // order them deterministically by (z, id) — independent of registration order.
+    // Gather the selected non-world subsystems, then order them
+    // deterministically by (z, id) — independent of registration order.
     std::vector<const SubsystemInfo*> placed;
     for (const auto& entry : reg) {
         const SubsystemInfo& info = entry.second;
         if (info.desc.isWorld) {
             continue;
         }
-        if (only.empty() || std::find(only.begin(), only.end(), entry.first) != only.end()) {
+        if (std::find(only.begin(), only.end(), entry.first) != only.end()) {
             placed.push_back(&info);
         }
     }
@@ -101,6 +105,22 @@ GeoPhysVol* assembleGeometry(const std::vector<std::string>& only) {
         throw;
     }
     return world;
+}
+}  // namespace
+GeoPhysVol* assembleGeometry(const std::vector<std::string>& only) {
+    // Nothing named: not every registered subsystem, since two versions of one
+    // detector can be registered side by side, but the default configuration.
+    return only.empty() ? assembleConfiguration(kDefaultConfiguration.name)
+                        : assembleSelection(only);
+}
+GeoPhysVol* assembleConfiguration(std::string_view name) {
+    const Configuration* configuration = findConfiguration(name);
+    if (configuration == nullptr) {
+        throw std::invalid_argument("Unknown configuration: '" + std::string(name) + "'");
+    }
+    const std::vector<std::string> subsystems(configuration->subsystems.begin(),
+                                              configuration->subsystems.end());
+    return assembleSelection(subsystems);
 }
 GeoVPhysVol* buildSubsystem(const std::string& name) {
     detail::linkSubsystems();
