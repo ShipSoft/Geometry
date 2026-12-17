@@ -22,6 +22,45 @@ namespace SHiP::geometry {
 
 using units::gm;
 
+namespace {
+
+// Throws if makeLayer() cannot build a casing with these dimensions.
+void validateLayer(units::LengthMm casingXYIn, units::LengthMm casingZIn, units::LengthMm fiberDiam,
+                   units::LengthMm fiberCoreDiam) {
+    if (fiberCoreDiam <= 0.0 * units::mm || fiberCoreDiam > fiberDiam) {
+        throw std::runtime_error(
+            "calo_fibre_hp::makeLayer: invalid core diameter "
+            "(must be >0 and <= outer diameter)");
+    }
+    if (casingZIn < calo::hplMinCasingZ(fiberDiam)) {
+        throw std::runtime_error(
+            "calo_fibre_hp::makeLayer: casing too thin for three close-packed "
+            "fibre sublayers (needs >= fibre diameter * (1 + sqrt(3)))");
+    }
+    // Bound the ratio itself on both sides before fibresPerSublayer() converts
+    // it to int, which is undefined for a ratio outside the int range (a huge
+    // or a negative width). The fibre diameter is positive, checked above. The
+    // int check catches a ratio just below the stride that the rounding
+    // tolerance lifts.
+    const double fibresAcross = units::ratio(casingXYIn / fiberDiam);
+    if (!(fibresAcross > 0.0)) {
+        throw std::runtime_error("calo_fibre_hp::makeLayer: casing width must be positive");
+    }
+    if (!(fibresAcross < calo::kHplCopyNumberStride) ||
+        calo::fibresPerSublayer(1, casingXYIn, fiberDiam) >= calo::kHplCopyNumberStride) {
+        throw std::runtime_error(
+            "calo_fibre_hp::makeLayer: too many fibres per sublayer for "
+            "calo::fibreCopyNumber()");
+    }
+    if (calo::fibresPerSublayer(0, casingXYIn, fiberDiam) < 1) {
+        throw std::runtime_error(
+            "calo_fibre_hp::makeLayer: casing too narrow for a fibre in every "
+            "sublayer (needs >= 2 * fibre diameter)");
+    }
+}
+
+}  // namespace
+
 GeoPhysVol* calo_fibre_hp::makeLayer(const GeoMaterial* aluminiumMat, const GeoMaterial* fibreMat,
                                      units::LengthMm casingXYIn, units::LengthMm casingZIn,
                                      units::LengthMm fiberDiam, units::LengthMm fiberCoreDiam,
@@ -33,30 +72,7 @@ GeoPhysVol* calo_fibre_hp::makeLayer(const GeoMaterial* aluminiumMat, const GeoM
 
     // Validate everything before creating any volume, so that a rejected
     // call leaks nothing and leaves the caller's tree unchanged.
-    if (rCore <= 0.0 || rCore > rOuter) {
-        throw std::runtime_error(
-            "calo_fibre_hp::makeLayer: invalid core diameter "
-            "(must be >0 and <= outer diameter)");
-    }
-    if (casingZIn < calo::hplMinCasingZ(fiberDiam)) {
-        throw std::runtime_error(
-            "calo_fibre_hp::makeLayer: casing too thin for three close-packed "
-            "fibre sublayers (needs >= fibre diameter * (1 + sqrt(3)))");
-    }
-    // Compare the ratio itself before fibresPerSublayer() converts it to int,
-    // which is undefined for a ratio outside the int range. The int check
-    // catches a ratio just below the stride that the rounding tolerance lifts.
-    if (!(units::ratio(casingXYIn / fiberDiam) < calo::kHplCopyNumberStride) ||
-        calo::fibresPerSublayer(1, casingXYIn, fiberDiam) >= calo::kHplCopyNumberStride) {
-        throw std::runtime_error(
-            "calo_fibre_hp::makeLayer: too many fibres per sublayer for "
-            "calo::fibreCopyNumber()");
-    }
-    if (calo::fibresPerSublayer(0, casingXYIn, fiberDiam) < 1) {
-        throw std::runtime_error(
-            "calo_fibre_hp::makeLayer: casing too narrow for a fibre in every "
-            "sublayer (needs >= 2 * fibre diameter)");
-    }
+    validateLayer(casingXYIn, casingZIn, fiberDiam, fiberCoreDiam);
 
     const std::string orient = fibresAlongY ? "V" : "H";
 
