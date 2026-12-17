@@ -123,9 +123,10 @@ class GeometryValidator {
     }
 
     // Bind @p value to parameter @p index of @p stmt; sqlite3 keeps a copy.
-    static void bindText(sqlite3_stmt* stmt, int index, std::string_view value) {
-        sqlite3_bind_text(stmt, index, value.data(), static_cast<int>(value.size()),
-                          SQLITE_TRANSIENT);
+    // False if sqlite3 refuses it (e.g. out of memory or a bad index).
+    static bool bindText(sqlite3_stmt* stmt, int index, std::string_view value) {
+        return sqlite3_bind_text(stmt, index, value.data(), static_cast<int>(value.size()),
+                                 SQLITE_TRANSIENT) == SQLITE_OK;
     }
 
     std::optional<bool> hasLogVol(std::string_view name) {
@@ -137,8 +138,7 @@ class GeometryValidator {
     std::optional<bool> hasRow(std::string_view sql, std::string_view value) {
         sqlite3_stmt* stmt = nullptr;
         std::optional<bool> found;
-        if (prepare(sql, &stmt)) {
-            bindText(stmt, 1, value);
+        if (prepare(sql, &stmt) && bindText(stmt, 1, value)) {
             const int rc = sqlite3_step(stmt);
             if (rc == SQLITE_ROW || rc == SQLITE_DONE) {
                 found = rc == SQLITE_ROW;
@@ -171,8 +171,7 @@ class GeometryValidator {
         sqlite3_stmt* stmt = nullptr;
         bool exists = false;
 
-        if (prepare(sql, &stmt)) {
-            bindText(stmt, 1, tableName);
+        if (prepare(sql, &stmt) && bindText(stmt, 1, tableName)) {
             if (sqlite3_step(stmt) == SQLITE_ROW) {
                 exists = true;
             }
