@@ -58,6 +58,7 @@ set(SHIP_SUBSYSTEMS
     DecayVolume
     Trackers
     Calorimeter
+    CalorimeterLhcb
     UpstreamTagger
     TimingDetector
 )
@@ -108,11 +109,17 @@ foreach(subsys ${SHIP_SUBSYSTEMS})
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
     )
     # The pre-0.3.0 bare-subsystem path, kept as forwarding headers until 0.4.0.
-    install(
-        DIRECTORY subsystems/${subsys}/include/${subsys}
-        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
-    )
+    # Newer subsystems never had it, and installing a directory that does not
+    # exist is an error.
+    set(_legacy_headers subsystems/${subsys}/include/${subsys})
+    if(IS_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/${_legacy_headers})
+        install(
+            DIRECTORY ${_legacy_headers}
+            DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+        )
+    endif()
 endforeach()
+unset(_legacy_headers)
 
 # Install the export targets file
 install(

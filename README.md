@@ -57,6 +57,7 @@ milestone lands.)
 | [UpstreamTagger](subsystems/UpstreamTagger/README.md) | Simulation-ready | Segmented 4.4 × 6.4 m tile plane, 47000 polystyrene tiles (fine 20 mm + coarse 40 mm) |
 | [Trackers](subsystems/Trackers/README.md) | Complete | 4 stations, 4 stereo views each, 9600 straw tubes |
 | [Calorimeter](subsystems/Calorimeter/README.md) | Simulation-ready | ECAL + HCAL sampling layers (Pb/PVT/HPL + Fe/PVT) |
+| [CalorimeterLhcb](subsystems/CalorimeterLhcb/README.md) | Implemented | Alternative to Calorimeter: ECAL, absorbers, SPD, LHCb-type HCAL and PS |
 
 ## Building
 
@@ -121,7 +122,9 @@ pixi exec -s geomodel-visualization gmex output_file.db
 With no subsystem named, a complete detector is built: the default
 [configuration](#configurations), or the one given with `--config`. Naming
 subsystems (as spelled by `--list`, e.g. `Calorimeter`) assembles those into
-the world at their declared placements. `--standalone` instead builds exactly one named subsystem
+the world at their declared placements. Two versions of one detector, such as
+`Calorimeter` and `CalorimeterLhcb`, cannot be selected together: no
+configuration has both. `--standalone` instead builds exactly one named subsystem
 by itself, in its own local frame at the origin, with no world around it.
 
 The output file is set with `-o`; the default is `ship_geometry.db` for the full
@@ -137,6 +140,7 @@ and the configuration name together identify a geometry.
 | Configuration | Contents |
 |---------------|----------|
 | `hcal-ship-v1` (default) | SplitCal ECAL with the SHiP iron/PVT HCAL (`Calorimeter`) |
+| `hcal-lhcb-v1` | SplitCal ECAL, absorbers, SPD, LHCb-type HCAL and PS (`CalorimeterLhcb`) |
 
 A name keeps its meaning: a new version of a detector gets a new name, and the
 name of a deleted configuration goes into `kRetiredConfigurations` so that it is
@@ -278,6 +282,7 @@ geometry/
 │   ├── DecayVolume/
 │   ├── Trackers/
 │   ├── Calorimeter/
+│   ├── CalorimeterLhcb/
 │   ├── UpstreamTagger/
 │   └── TimingDetector/
 ├── apps/                    # build_geometry, validate_geometry

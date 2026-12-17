@@ -108,6 +108,8 @@ class UnknownSubsystem : public std::runtime_error {
  *             the registry can hold alternative versions of one detector.
  * @return The world physical volume, owning the placed subsystems.
  * @throws UnknownSubsystem if a name is not registered.
+ * @throws std::invalid_argument if two of the subsystems exclude each other, see
+ *         areAlternatives() in Configurations.h.
  * @throws std::runtime_error if no world is registered, if more than one is,
  *         or if a factory builds nothing. The world built so far is freed.
  */

@@ -199,6 +199,12 @@ TEST_CASE("RegistryTest.AssembleGeometryRejectsUnknownNames", "[registry]") {
     CHECK_THROWS_AS(assembleGeometry({"NoSuchSubsystem"}), SHiP::geometry::UnknownSubsystem);
 }
 
+TEST_CASE("RegistryTest.AssembleGeometryRejectsAlternatives", "[registry]") {
+    // Both are registered, but they stand in the same place.
+    CHECK_THROWS_AS(assembleGeometry({"Calorimeter", "Magnet", "CalorimeterLhcb"}),
+                    std::invalid_argument);
+}
+
 TEST_CASE("RegistryTest.UnknownSubsystemCarriesTheName", "[registry]") {
     try {
         (void)buildSubsystem("NoSuchSubsystem");

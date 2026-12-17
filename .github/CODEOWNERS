@@ -9,6 +9,7 @@
 # By default, the software contact for a subsystem in FairShip owns its geometry.
 
 /subsystems/Calorimeter/ @matclim  # Matei Climescu (Ghent University)
+/subsystems/CalorimeterLhcb/ @matclim  # Matei Climescu (Ghent University)
 /subsystems/DecayVolume/ @jasminwss  # Jasmin Weiß (HU Berlin)
 /subsystems/MuonShield/ @Gfrisella  # Guglielmo Frisella (U Zürich)
 /subsystems/NeutrinoDetector/ @antonioiuliano2  # Antonio Iuliano (INFN Napoli)

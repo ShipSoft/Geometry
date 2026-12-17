@@ -31,8 +31,12 @@ if(EXISTS "${SOURCE_DIR}/.git")
         )
         if(_result EQUAL 0)
             set(SHIP_GIT_COMMIT "${_commit}")
+            # Said explicitly: status.showUntrackedFiles in the user's own Git
+            # settings could hide them. Ignored files do not count.
             execute_process(
-                COMMAND "${GIT_EXECUTABLE}" status --porcelain
+                COMMAND
+                    "${GIT_EXECUTABLE}" status --porcelain
+                    --untracked-files=normal
                 WORKING_DIRECTORY "${SOURCE_DIR}"
                 RESULT_VARIABLE _result
                 OUTPUT_VARIABLE _changes

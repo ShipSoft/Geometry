@@ -20,74 +20,98 @@
 #include <GeoModelKernel/GeoPhysVol.h>
 
 #include <algorithm>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 namespace SHiP::geometry {
 namespace {
-// The world with exactly the subsystems named in `only` placed in it.
-GeoPhysVol* assembleSelection(const std::vector<std::string>& only) {
-    detail::linkSubsystems();
-    auto& reg = registry();
-    // Validate any requested names up front, so a typo fails clearly rather
-    // than silently producing a partial geometry.
-    for (const auto& name : only) {
-        if (reg.find(name) == reg.end()) {
+// Throws if a requested name is not registered, so a typo fails clearly rather
+// than silently producing a partial geometry.
+void requireRegistered(const std::vector<std::string>& names) {
+    for (const auto& name : names) {
+        if (!registry().contains(name)) {
             throw UnknownSubsystem(name);
         }
     }
-    // Require exactly one world (isWorld) subsystem, and require it to build a
-    // GeoPhysVol (needed to hold child volumes). Two isWorld entries would
-    // otherwise be silently resolved to whichever comes first; a mis-typed world
-    // factory would make the cast return nullptr. Fail with the offending
-    // name(s) instead. The build is deferred until after validation.
-    const SubsystemInfo* worldInfo = nullptr;
-    for (const auto& [regName, info] : reg) {
+}
+// Throws if two of the named subsystems exclude each other. Placed together,
+// two versions of one detector would overlap.
+void requireNoAlternatives(const std::vector<std::string>& names) {
+    for (auto it = names.begin(); it != names.end(); ++it) {
+        const auto other = std::find_if(std::next(it), names.end(), [&it](const std::string& name) {
+            return areAlternatives(*it, name);
+        });
+        if (other != names.end()) {
+            throw std::invalid_argument("Subsystems '" + *it + "' and '" + *other +
+                                        "' exclude each other: no configuration has both.");
+        }
+    }
+}
+// The one world (isWorld) subsystem. Two of them would otherwise be silently
+// resolved to whichever comes first, so that throws, naming both.
+const SubsystemInfo& findWorld() {
+    const SubsystemInfo* world = nullptr;
+    for (const auto& [name, info] : registry()) {
         if (!info.desc.isWorld) {
             continue;
         }
-        if (worldInfo) {
+        if (world) {
             throw std::runtime_error("More than one world (isWorld) subsystem registered: '" +
-                                     std::string(worldInfo->desc.name) + "' and '" +
+                                     std::string(world->desc.name) + "' and '" +
                                      std::string(info.desc.name) + "'.");
         }
-        worldInfo = &info;
+        world = &info;
     }
-    if (!worldInfo) {
+    if (!world) {
         throw std::runtime_error("No world (isWorld) subsystem is registered");
     }
-    // Gather the selected non-world subsystems, then order them
-    // deterministically by (z, id) — independent of registration order.
+    return *world;
+}
+// The named non-world subsystems, ordered deterministically by (z, id) —
+// independent of registration order.
+std::vector<const SubsystemInfo*> inPlacementOrder(const std::vector<std::string>& names) {
     std::vector<const SubsystemInfo*> placed;
-    for (const auto& entry : reg) {
-        const SubsystemInfo& info = entry.second;
-        if (info.desc.isWorld) {
-            continue;
-        }
-        if (std::find(only.begin(), only.end(), entry.first) != only.end()) {
+    for (const auto& [name, info] : registry()) {
+        if (!info.desc.isWorld && std::ranges::find(names, name) != names.end()) {
             placed.push_back(&info);
         }
     }
-    std::sort(placed.begin(), placed.end(), [](const SubsystemInfo* a, const SubsystemInfo* b) {
+    std::ranges::sort(placed, [](const SubsystemInfo* a, const SubsystemInfo* b) {
         if (a->desc.z_mm != b->desc.z_mm) {
             return a->desc.z_mm < b->desc.z_mm;
         }
         return a->desc.id < b->desc.id;
     });
-    // Everything that can be checked without building has passed, so only now
-    // define the materials and build.
-    Materials materials;
-    GeoVPhysVol* built = worldInfo->build(materials);
+    return placed;
+}
+// Builds the world. It has to be a GeoPhysVol, to hold child volumes: a
+// mis-typed world factory would make the cast return nullptr.
+GeoPhysVol* buildWorld(const SubsystemInfo& info, Materials& materials) {
+    GeoVPhysVol* built = info.build(materials);
     auto* world = dynamic_cast<GeoPhysVol*>(built);
     if (!world) {
         // unref() on a fresh volume (refcount 0) deletes it.
         if (built) {
             built->unref();
         }
-        throw std::runtime_error("World subsystem '" + std::string(worldInfo->desc.name) +
+        throw std::runtime_error("World subsystem '" + std::string(info.desc.name) +
                                  "' did not build a GeoPhysVol (needed to hold children).");
     }
+    return world;
+}
+// The world with exactly the subsystems named in `only` placed in it.
+GeoPhysVol* assembleSelection(const std::vector<std::string>& only) {
+    detail::linkSubsystems();
+    requireRegistered(only);
+    requireNoAlternatives(only);
+    const SubsystemInfo& worldInfo = findWorld();
+    const auto placed = inPlacementOrder(only);
+    // Everything that can be checked without building has passed, so only now
+    // define the materials and build.
+    Materials materials;
+    GeoPhysVol* world = buildWorld(worldInfo, materials);
     try {
         for (const SubsystemInfo* info : placed) {
             const SubsystemDescriptor& d = info->desc;

@@ -212,6 +212,20 @@ void Materials::createMaterials() {
         m_materials["Polystyrene"] = polystyrene;
     }
 
+    // CaloScint (density 1.060 g/cm³): C8H8, the scintillator of the HCAL tiles
+    // and the SPD and PS pads of CalorimeterLhcb. Polystyrene, but denser than
+    // the entry above; the energy scales of its digitisation were fitted with it.
+    {
+        const double awC = 12.011;
+        const double awH = 1.008;
+        const double mw = (8.0 * awC) + (8.0 * awH);
+        auto* caloScint = new GeoMaterial("CaloScint", gm(1.060 * units::g / units::cm3));
+        caloScint->add(m_elements["Carbon"], 8.0 * awC / mw);
+        caloScint->add(m_elements["Hydrogen"], 8.0 * awH / mw);
+        caloScint->lock();
+        m_materials["CaloScint"] = caloScint;
+    }
+
     // Mylar / PET (density 1.39 g/cm³): C10H8O4 — straw tube walls
     // MW = 10*12.011 + 8*1.008 + 4*15.999 = 192.166 g/mol
     {

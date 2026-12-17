@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <span>
 #include <string_view>
@@ -43,6 +44,18 @@ inline constexpr auto kHcalShipV1 = std::to_array<std::string_view>({
     "TimingDetector",
     "Calorimeter",
 });
+
+inline constexpr auto kHcalLhcbV1 = std::to_array<std::string_view>({
+    "Target",
+    "MuonShield",
+    "NeutrinoDetector",
+    "UpstreamTagger",
+    "DecayVolume",
+    "Trackers",
+    "Magnet",
+    "TimingDetector",
+    "CalorimeterLhcb",
+});
 }  // namespace detail
 
 /// Every configuration that can be built, the default first.
@@ -50,6 +63,9 @@ inline constexpr std::array kConfigurations{
     Configuration{.name = "hcal-ship-v1",
                   .description = "SplitCal ECAL with the SHiP iron/PVT HCAL",
                   .subsystems = detail::kHcalShipV1},
+    Configuration{.name = "hcal-lhcb-v1",
+                  .description = "SplitCal ECAL, absorbers, SPD, LHCb-type HCAL and PS",
+                  .subsystems = detail::kHcalLhcbV1},
 };
 
 /// Names that were used once and must not be used again.
@@ -66,6 +82,25 @@ inline constexpr const Configuration& kDefaultConfiguration = kConfigurations.fr
         }
     }
     return nullptr;
+}
+
+/// Whether two subsystems exclude each other: both are used in configurations,
+/// but never in the same one. They are then versions of one detector that stand
+/// in the same place, or at least Layout.h has not checked them together.
+[[nodiscard]] constexpr bool areAlternatives(std::string_view a, std::string_view b) {
+    bool usesA = false;
+    bool usesB = false;
+    for (const auto& configuration : kConfigurations) {
+        const auto& listed = configuration.subsystems;
+        const bool hasA = std::ranges::find(listed, a) != listed.end();
+        const bool hasB = std::ranges::find(listed, b) != listed.end();
+        if (hasA && hasB) {
+            return false;
+        }
+        usesA = usesA || hasA;
+        usesB = usesB || hasB;
+    }
+    return usesA && usesB;
 }
 
 namespace detail {
