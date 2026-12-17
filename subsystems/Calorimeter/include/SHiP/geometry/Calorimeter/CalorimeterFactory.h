@@ -9,15 +9,9 @@
 #include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoPhysVol.h>
 
-#include <string_view>
-
 namespace SHiP::geometry {
 
 class Materials;
-
-namespace calo {
-enum class LayerCode;
-}
 
 /**
  * @brief Factory for the Calorimeter (ECAL + HCAL) geometry.
@@ -53,32 +47,6 @@ class CalorimeterFactory {
 
    private:
     Materials& m_materials;
-
-    /** Filled layers, each shared by every slot of its type in every module. */
-    struct SharedLayers {
-        GeoIntrusivePtr<GeoPhysVol> hplAlongY;  ///< HPL casing, fibres along Y
-        GeoIntrusivePtr<GeoPhysVol> hplAlongX;  ///< HPL casing, fibres along X
-        GeoIntrusivePtr<GeoPhysVol> widePvtH;   ///< wide PVT bars, long along X
-        GeoIntrusivePtr<GeoPhysVol> widePvtV;   ///< wide PVT bars, long along Y
-        GeoIntrusivePtr<GeoPhysVol> thinPsH;    ///< thin PS bars, long along X
-        GeoIntrusivePtr<GeoPhysVol> thinPsV;    ///< thin PS bars, long along Y
-
-        /** A shared layer with its name in volume names and its thickness. */
-        struct Layer {
-            std::string_view type;  ///< e.g. "thin_ps_h" or "hpl_y"
-            GeoIntrusivePtr<GeoPhysVol> volume;
-            double thickness;  ///< GeoModel units (mm)
-        };
-
-        /** The shared layer for a bar or HPL @p code; throws for anything else. */
-        [[nodiscard]] Layer forCode(calo::LayerCode code) const;
-    };
-
-    class ModuleStack;
-
-    /** Place one NX×NY tiled stack of layers inside @p container. */
-    void buildStack(GeoPhysVol& container, const SharedLayers& shared, int moduleX, int moduleY,
-                    double offsetX, double offsetY) const;
 };
 
 }  // namespace SHiP::geometry
