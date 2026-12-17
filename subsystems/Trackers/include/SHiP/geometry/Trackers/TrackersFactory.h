@@ -19,13 +19,14 @@ class Materials;
  * @brief Factory for the Trackers (straw tube tracking stations) geometry.
  *
  * Builds 4 straw tracking stations for the SHiP spectrometer. Station
- * envelopes and z-positions follow the GDML reference / subsystem_envelopes.csv:
+ * z-positions follow the GDML reference / subsystem_envelopes.csv:
  * - Station 1: Z 83.72-84.72 m → centre 84.22 m
  * - Station 2: Z 85.72-86.72 m → centre 86.22 m
  * - Station 3: Z 92.72-93.72 m → centre 93.22 m
  * - Station 4: Z 94.72-95.72 m → centre 95.22 m
  *   (integration layout 2026-2, EDMS 3287817 v2)
- * Station envelope (GDML statbox): half 3000 × 3430 × 500 mm.
+ * Station envelope (integration CAD model ST1967028_01, layout 2026-0.1):
+ * half 2607 × 3480.5 × 500 mm, centred 120.5 mm above the beam axis.
  *
  * Each station envelope is filled with 4 stereo views. A view is a material
  * frame (FairShip-style hollow rectangle) enclosing a staggered double
@@ -56,7 +57,7 @@ class TrackersFactory {
                 .node = "/SHiP/trackers",
                 .id = 5,
                 .x_mm = 0.0,
-                .y_mm = 0.0,
+                .y_mm = units::gm(s_stationYOffset),
                 .z_mm = units::gm(s_containerCentreZ),
                 .isWorld = false};
     }
@@ -105,10 +106,17 @@ class TrackersFactory {
     static constexpr auto s_trackerMagnetZ = 86970.0 * units::mm;    ///< centre
     static constexpr auto s_trackerMagnetHalfZ = 230.0 * units::mm;  ///< half-depth
 
-    // ── Station envelope from GDML statbox ──────────────────────────────
-    static constexpr auto s_halfX = 3000.0 * units::mm;  // 300 cm
-    static constexpr auto s_halfY = 3430.0 * units::mm;  // 343 cm (GDML y = 686 cm)
-    static constexpr auto s_halfZ = 500.0 * units::mm;   // 50 cm
+    // ── Station envelope from the integration CAD model ST1967028_01 ────
+    // Each station is 5.214 m wide and 1 m long; it stands on the ECN3
+    // floor (3.36 m below the beam) and reaches 3.601 m above it, so the
+    // box is centred s_stationYOffset above the beam axis. The container is
+    // the station box itself, placed s_stationYOffset up (descriptor()), so
+    // it stands on the floor too. The views inside the stations are shifted
+    // back down by the same amount to stay centred on the beam.
+    static constexpr auto s_halfX = 2607.0 * units::mm;
+    static constexpr auto s_halfY = 3480.5 * units::mm;
+    static constexpr auto s_halfZ = 500.0 * units::mm;
+    static constexpr auto s_stationYOffset = 120.5 * units::mm;
 
     // Station Z positions (centres, from origin).
     static constexpr auto s_station1Z = 84220.0 * units::mm;  // 84.22 m
