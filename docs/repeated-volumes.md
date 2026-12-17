@@ -332,7 +332,9 @@ The overlap check (`ctest --test-dir build -R OverlapCheck --no-tests=error`)
 should still pass. CMake only registers it on x86_64 and when it finds
 gmclash and Python; otherwise the configure log says so and
 `--no-tests=error` makes CTest fail instead of reporting success with no
-tests run. Passing does not mean the clashes are the same. It matches clashes
+tests run. Both options need CTest 3.20 or later, as in the pixi
+environment; an older CTest ignores them and passes without running the
+check. Passing does not mean the clashes are the same. It matches clashes
 by volume name only and only warns when one gets deeper, so a known volume
 that now overlaps a different partner, or more deeply, still passes. Compare
 `build/gmclash_report.json` from before and after the change as well; each
