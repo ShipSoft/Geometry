@@ -20,6 +20,7 @@
 // builds exactly one subsystem on its own at the origin. The configurations
 // are defined in Configurations.h.
 
+#include "GeometryIdentity.h"
 #include "SHiP/geometry/Configurations.h"
 #include "SHiP/geometry/Publishing.h"
 #include "SHiP/geometry/SubsystemRegistry.h"
@@ -88,6 +89,24 @@ void printConfigurations(std::ostream& out) {
     for (const auto& configuration : SHiP::geometry::kConfigurations) {
         out << configuration.name << "\t" << configuration.description << "\n";
     }
+}
+
+/// @brief The subsystems of a named configuration, or else @p names, comma
+/// separated.
+std::string contents(const std::string& configuration, const std::vector<std::string>& names) {
+    std::string list;
+    const auto append = [&list](std::string_view name) {
+        if (!list.empty()) {
+            list += ",";
+        }
+        list += name;
+    };
+    if (const auto* known = SHiP::geometry::findConfiguration(configuration)) {
+        std::ranges::for_each(known->subsystems, append);
+    } else {
+        std::ranges::for_each(names, append);
+    }
+    return list;
 }
 
 }  // namespace
@@ -256,10 +275,25 @@ int main(int argc, char* argv[]) {
     }
 
     spdlog::info("Writing {} to {}", label, outputFile);
-    GMDBManager db(outputFile);
-    GeoModelIO::WriteGeoModel writer(db);
-    geometry->exec(&writer);
-    SHiP::geometry::savePublished(writer, publishers);
+    {
+        GMDBManager db(outputFile);
+        GeoModelIO::WriteGeoModel writer(db);
+        geometry->exec(&writer);
+        SHiP::geometry::savePublished(writer, publishers);
+    }  // GeoModel closes the file here, before the identity is added to it.
+
+    // Anything but a named configuration is "custom": the commit and that name
+    // do not say what is in it, so it lists the subsystems.
+    if (configuration.empty()) {
+        configuration = SHiP::geometry::identity::kCustom;
+    }
+    try {
+        SHiP::geometry::identity::write(outputFile, configuration, contents(configuration, names));
+    } catch (const std::exception& e) {
+        spdlog::error("{}", e.what());
+        return 1;
+    }
+    spdlog::info("Geometry identity: {}", SHiP::geometry::identity::shortId(configuration));
     spdlog::info("Done.");
     return 0;
 }

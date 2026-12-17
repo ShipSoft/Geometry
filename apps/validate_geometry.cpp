@@ -42,6 +42,8 @@ class GeometryValidator {
         std::cout << "=== SHiP Geometry Validation Report ===" << '\n';
         std::cout << '\n';
 
+        printIdentity();
+
         // Check database structure
         bool ok = checkDatabaseStructure();
 
@@ -178,6 +180,36 @@ class GeometryValidator {
         }
         sqlite3_finalize(stmt);
         return exists;
+    }
+
+    // Which commit and configuration the file holds, as build_geometry recorded
+    // it (GeometryIdentity.h).
+    void printIdentity() {
+        std::cout << "--- Geometry Identity ---" << '\n';
+        if (!tableExists("SHiPGeometryIdentity")) {
+            std::cout << "Not recorded" << '\n' << '\n';
+            return;
+        }
+        sqlite3_stmt* stmt = nullptr;
+        if (prepare("SELECT key, value FROM SHiPGeometryIdentity ORDER BY rowid", &stmt)) {
+            // sqlite3_column_text() is null for a NULL value, which cannot be
+            // streamed. Its unsigned char text streams as a string as it is.
+            const auto print = [](const unsigned char* text) {
+                if (text != nullptr) {
+                    std::cout << text;
+                } else {
+                    std::cout << "NULL";
+                }
+            };
+            while (sqlite3_step(stmt) == SQLITE_ROW) {
+                print(sqlite3_column_text(stmt, 0));
+                std::cout << ": ";
+                print(sqlite3_column_text(stmt, 1));
+                std::cout << '\n';
+            }
+        }
+        sqlite3_finalize(stmt);
+        std::cout << '\n';
     }
 
     bool checkDatabaseStructure() {
