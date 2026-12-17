@@ -20,7 +20,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <set>
+#include <span>
 #include <stdexcept>
 #include <string>
 
@@ -229,6 +231,33 @@ TEST_CASE("HplCasingsSharedAcrossLayers", "[calorimeter]") {
     REQUIRE(hplPerModule > 0);
     CHECK(placements == calo::kModuleNX * calo::kModuleNY * hplPerModule);
     CHECK(casings.size() == 2);
+}
+
+TEST_CASE("AbsorberPlatesSharedAcrossSlots", "[calorimeter]") {
+    // Every lead slot places the same lead plate and every iron slot the same
+    // iron plate, directly in the container like the other layers.
+    Materials materials;
+    CalorimeterFactory factory(materials);
+    const GeoIntrusivePtr<GeoPhysVol> calorimeter{factory.build()};
+    std::map<std::string, std::set<const GeoVPhysVol*>> plates;
+    std::map<std::string, unsigned> placements;
+    for (unsigned c = 0; c < calorimeter->getNChildVols(); ++c) {
+        const PVConstLink child = calorimeter->getChildVol(c);
+        const std::string& name = child->getLogVol()->getName();
+        if (name == "/SHiP/calorimeter/lead_plate" || name == "/SHiP/calorimeter/iron_plate") {
+            plates[name].insert(child.get());
+            ++placements[name];
+            CHECK(child->getNChildVols() == 0);
+        }
+    }
+    const auto absorbers = [](std::span<const calo::LayerCode> codes) {
+        return static_cast<unsigned>(std::ranges::count(codes, calo::LayerCode::Absorber));
+    };
+    constexpr unsigned kModules = calo::kModuleNX * calo::kModuleNY;
+    CHECK(placements["/SHiP/calorimeter/lead_plate"] == kModules * absorbers(calo::kEcalLayers));
+    CHECK(placements["/SHiP/calorimeter/iron_plate"] == kModules * absorbers(calo::kHcalLayers));
+    CHECK(plates["/SHiP/calorimeter/lead_plate"].size() == 1);
+    CHECK(plates["/SHiP/calorimeter/iron_plate"].size() == 1);
 }
 
 TEST_CASE("BarLayersSharedAcrossSlots", "[calorimeter]") {
