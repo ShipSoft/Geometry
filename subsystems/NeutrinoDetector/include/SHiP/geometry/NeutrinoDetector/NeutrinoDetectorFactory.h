@@ -31,7 +31,8 @@ class Materials;
  *   4. HCAL (MTC)   — a hadronic calorimeter: three transverse sections
  *                  (60/60/60 cm), 14 layers each; every layer is an iron
  *                  absorber, an X and a Y scintillating-fibre plane, and a
- *                  polystyrene tile grid.
+ *                  polystyrene tile grid. The iron is 40 and 50 cm wide in
+ *                  S0 and S1, with steel support on either side.
  *
  * The geometry follows the repo factory idiom (calorimeter / straw tracker):
  * a `/SHiP/neutrino_detector` air container filled with hierarchically named
