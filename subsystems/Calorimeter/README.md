@@ -18,8 +18,8 @@ All parameters — layer sequences, thicknesses, module tiling — are
 ```
 /SHiP/calorimeter (Air, 6000 × 7000 × 2900 mm — the fixed subsystem envelope)
  └─ for each (mx, my) in [0..nx-1] × [0..ny-1], one layer placement per layer:
-      ├─ lead: Air envelope       └─ lead plate
-      ├─ iron plate
+      ├─ lead plate                                  (shared, one for the ECAL)
+      ├─ iron plate                                  (shared, one for the HCAL)
       ├─ bar layer: Air envelope  └─ bars           (shared, one per bar type)
       └─ HPL: aluminium casing    └─ fibre cladding └─ core  (shared, one per orientation)
 ```
