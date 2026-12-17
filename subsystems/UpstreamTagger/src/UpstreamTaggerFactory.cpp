@@ -164,6 +164,13 @@ static_assert(
         return n;
     }() == 47000,
     "tile count changed: update the class documentation and test_upstreamtagger");
+static_assert(checks::firstFailure(kRegions,
+                                   [](const Region& r) {
+                                       return tileCount(r.halfX, r.pitch()) *
+                                                  tileCount(r.halfY, r.pitch()) <
+                                              UpstreamTaggerFactory::s_tileCopyNumberStride;
+                                   }) == checks::npos,
+              "a UBT region has more tiles than s_tileCopyNumberStride");
 
 // Create an air region envelope, place it in @p container at (xc, yc, zc),
 // and return it so its tile grid can be added. All inputs in GeoModel units.
@@ -179,18 +186,17 @@ GeoIntrusivePtr<GeoPhysVol> makeRegionEnvelope(GeoVPhysVol& container,
     return phys;
 }
 
-// Fill @p env with a regular grid of identical tiles sharing @p tileLog,
-// centred on the region. The regions are whole numbers of tiles wide
-// (asserted above), so the grid fills the region exactly.
+// Fill @p env with a regular grid of @p tile, the tile volume shared by every
+// region of its granularity, centred on the region. The regions are whole
+// numbers of tiles wide (asserted above), so the grid fills the region exactly.
 //
 // The whole grid is one GeoSerialTransformer, so the GeoModel tree and the
 // geometry database hold one node per region instead of one per tile. The
 // conversion to Geant4 expands it into the same per-tile placements as
 // before. Copy k is tile (ix, iy) = (k / nY, k mod nY), and
-// GeoSerialIdentifier numbers it k = ix·nY + iy, the numbering the per-tile
-// placements used.
-void placeTileGrid(GeoVPhysVol& env, const GeoIntrusivePtr<const GeoLogVol>& tileLog,
-                   const Region& region) {
+// GeoSerialIdentifier numbers it tileCopyNumber(regionId, k), with
+// k = ix·nY + iy.
+void placeTileGrid(GeoVPhysVol& env, const PVLink& tile, const Region& region, int regionId) {
     const int nX = tileCount(region.halfX, region.pitch());
     const int nY = tileCount(region.halfY, region.pitch());
     const double pitch = gm(region.pitch());
@@ -209,9 +215,9 @@ void placeTileGrid(GeoVPhysVol& env, const GeoIntrusivePtr<const GeoLogVol>& til
                                         GeoXF::Pow(GeoTrf::Translate3D(0.0, 1.0, 0.0), y);
 
     env.add(make_intrusive<GeoNameTag>(std::string(region.name) + "/tile"));
-    env.add(make_intrusive<GeoSerialIdentifier>(0));
-    env.add(make_intrusive<GeoSerialTransformer>(make_intrusive<GeoPhysVol>(tileLog), &tileXF,
-                                                 nX * nY));
+    env.add(
+        make_intrusive<GeoSerialIdentifier>(UpstreamTaggerFactory::tileCopyNumber(regionId, 0)));
+    env.add(make_intrusive<GeoSerialTransformer>(tile, &tileXF, nX * nY));
 }
 
 }  // namespace
@@ -237,25 +243,26 @@ GeoIntrusivePtr<GeoFullPhysVol> UpstreamTaggerFactory::build() {
     const double fineHalfZ = 0.5 * gm(s_fineThickness);
     const double coarseHalfZ = 0.5 * gm(s_coarseThickness);
 
-    // One reusable GeoLogVol per granularity, shared across all regions
-    // (the GeoModel idiom used by the calorimeter bar layers).
+    // One tile volume per granularity, shared by all regions of it (as the
+    // calorimeter shares its layers).
     const auto fineTileBox =
         make_intrusive<GeoBox>(0.5 * gm(s_fineFace), 0.5 * gm(s_fineFace), fineHalfZ);
-    const GeoIntrusivePtr<const GeoLogVol> fineTileLog =
-        make_intrusive<GeoLogVol>("/SHiP/upstream_tagger/fine_tile", fineTileBox, polystyrene);
+    const auto fineTile = make_intrusive<GeoPhysVol>(
+        make_intrusive<GeoLogVol>("/SHiP/upstream_tagger/fine_tile", fineTileBox, polystyrene));
     const auto coarseTileBox =
         make_intrusive<GeoBox>(0.5 * gm(s_coarseFace), 0.5 * gm(s_coarseFace), coarseHalfZ);
-    const GeoIntrusivePtr<const GeoLogVol> coarseTileLog =
-        make_intrusive<GeoLogVol>("/SHiP/upstream_tagger/coarse_tile", coarseTileBox, polystyrene);
+    const auto coarseTile = make_intrusive<GeoPhysVol>(
+        make_intrusive<GeoLogVol>("/SHiP/upstream_tagger/coarse_tile", coarseTileBox, polystyrene));
 
     int regionId = 0;
     for (const auto& r : kRegions) {
         const double halfX = gm(r.halfX);
         const double halfY = gm(r.halfY);
         const double envHalfZ = (r.fine ? fineHalfZ : coarseHalfZ) + gm(s_env_z_margin);
-        const auto env = makeRegionEnvelope(*containerPhys, air, r.name, regionId++, halfX, halfY,
+        const auto env = makeRegionEnvelope(*containerPhys, air, r.name, regionId, halfX, halfY,
                                             envHalfZ, gm(r.ctrX), gm(r.ctrY), 0.0);
-        placeTileGrid(*env, r.fine ? fineTileLog : coarseTileLog, r);
+        placeTileGrid(*env, r.fine ? fineTile : coarseTile, r, regionId);
+        ++regionId;
     }
 
     return containerPhys;
