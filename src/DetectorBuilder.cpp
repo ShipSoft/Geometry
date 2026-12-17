@@ -7,9 +7,10 @@
 // that the subsystem libraries stay linked; see src/CMakeLists.txt.
 #include "SHiP/geometry/DetectorBuilder.h"
 
-// Not used here: included so the library build runs the layout static_asserts
-// against the descriptors the registry places from.
+// Layout.h is not used here: included so the library build runs the layout
+// static_asserts against the descriptors the registry places from.
 #include "LinkSubsystems.h"
+#include "SHiP/geometry/Configurations.h"
 #include "SHiP/geometry/Layout.h"
 #include "SHiP/geometry/Materials.h"
 #include "SHiP/geometry/Placement.h"
@@ -63,10 +64,9 @@ const SubsystemInfo& findWorld(const Registry& reg) {
     return *world;
 }
 
-// The selected non-world subsystems (all, if none requested), ordered
-// deterministically by (z, id), independent of registration order. Requested
-// names are validated up front, so a typo fails clearly rather than silently
-// producing a partial geometry.
+// The selected non-world subsystems, ordered deterministically by (z, id),
+// independent of registration order. Requested names are validated up front, so
+// a typo fails clearly rather than silently producing a partial geometry.
 std::vector<std::reference_wrapper<const SubsystemInfo>> selectPlaced(
     const Registry& reg, std::span<const std::string_view> only) {
     for (const auto name : only) {
@@ -79,7 +79,7 @@ std::vector<std::reference_wrapper<const SubsystemInfo>> selectPlaced(
         if (info.desc.isWorld) {
             continue;
         }
-        if (only.empty() || std::ranges::find(only, regName) != only.end()) {
+        if (std::ranges::find(only, regName) != only.end()) {
             placed.emplace_back(info);
         }
     }
@@ -89,15 +89,14 @@ std::vector<std::reference_wrapper<const SubsystemInfo>> selectPlaced(
     return placed;
 }
 
-}  // namespace
-
-GeoIntrusivePtr<GeoPhysVol> assembleGeometry(Publishers& publishers,
-                                             const SubsystemSelection& only) {
+// The world with exactly the subsystems named in `only` placed in it.
+GeoIntrusivePtr<GeoPhysVol> assembleSelection(Publishers& publishers,
+                                              std::span<const std::string_view> only) {
     detail::linkSubsystems();
     const auto& reg = registry();
     // Validate before building anything. The world must also build a
     // GeoPhysVol (needed to hold child volumes), which is checked below.
-    const auto placed = selectPlaced(reg, only.names());
+    const auto placed = selectPlaced(reg, only);
     const SubsystemInfo& worldInfo = findWorld(reg);
     // Everything that can be checked without building has passed, so only now
     // define the materials and build. Volumes are published into `staged` and
@@ -123,9 +122,30 @@ GeoIntrusivePtr<GeoPhysVol> assembleGeometry(Publishers& publishers,
     publishers.merge(std::move(staged));
     return world;
 }
+
+}  // namespace
+
+GeoIntrusivePtr<GeoPhysVol> assembleGeometry(Publishers& publishers,
+                                             const SubsystemSelection& only) {
+    // Nothing named: not every registered subsystem, since two versions of one
+    // detector can be registered side by side, but the default configuration.
+    return only.names().empty() ? assembleConfiguration(publishers, kDefaultConfiguration.name)
+                                : assembleSelection(publishers, only.names());
+}
 GeoIntrusivePtr<GeoPhysVol> assembleGeometry(const SubsystemSelection& only) {
     Publishers discarded;
     return assembleGeometry(discarded, only);
+}
+GeoIntrusivePtr<GeoPhysVol> assembleConfiguration(Publishers& publishers, std::string_view name) {
+    const Configuration* configuration = findConfiguration(name);
+    if (configuration == nullptr) {
+        throw std::invalid_argument("Unknown configuration: '" + std::string(name) + "'");
+    }
+    return assembleSelection(publishers, configuration->subsystems);
+}
+GeoIntrusivePtr<GeoPhysVol> assembleConfiguration(std::string_view name) {
+    Publishers discarded;
+    return assembleConfiguration(discarded, name);
 }
 PVLink buildSubsystem(std::string_view name, Publishers& publishers) {
     detail::linkSubsystems();
