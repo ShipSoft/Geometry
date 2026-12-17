@@ -40,13 +40,29 @@ spans X ∈ [−2200, +2200] mm, Y ∈ [−3200, +3200] mm: the tiles cover the 
 Each region's tile grid is a single `GeoSerialTransformer`, so the GeoModel
 tree and the geometry database hold one node per region rather than one per
 tile; the conversion to Geant4 expands it into one placement per tile. All
-tiles of a region share the name `/SHiP/upstream_tagger/<region>/tile`; a
-tile is identified by its region and its copy number `ix · nY + iy`, where
-(ix, iy) is its column and row in the region's grid and nY the number of rows.
+tiles of a region share the name `/SHiP/upstream_tagger/<region>/tile`, and
+one tile volume per granularity is shared by all regions of it. A tile is
+identified by its copy number alone,
+`UpstreamTaggerFactory::tileCopyNumber(region, ix · nY + iy)` =
+`region · 100000 + ix · nY + iy`, which is unique across the tagger. Here
+`region` is the region's index in the table below (0-6, also the copy number
+of its envelope), (ix, iy) the tile's column and row in the region's grid and
+nY the number of rows; `regionOfTileCopyNumber()` and
+`tileOfTileCopyNumber()` decode it. Tiles used to be named
+`tile_<ix>_<iy>`: a sensitive detector or decoder that parses that name has
+to use the copy number instead.
 The tile logical volumes are `/SHiP/upstream_tagger/fine_tile` and
-`/SHiP/upstream_tagger/coarse_tile`, for sensitive-detector assignment by
-name. The whole assembly is returned as a single `GeoFullPhysVol` container
-so the tagger keeps a sensitive tree-top.
+`/SHiP/upstream_tagger/coarse_tile`.
+
+> [!NOTE]
+> `tests/check_clashes.py` keys known clashes by volume name, and all tiles
+> of a region now share one. An entry for one tile in `known_clashes.json`
+> would therefore also hide a new clash of any other tile of that region.
+> List tile clashes by region only once the whole region is meant to be
+> covered.
+
+The whole assembly is returned as a single `GeoFullPhysVol` container so the
+tagger keeps a sensitive tree-top.
 
 ## Geometry tree
 
@@ -82,13 +98,16 @@ the shared catalogue.
 
 `test_upstreamtagger.cpp` exercises:
 
-- `UpstreamTaggerWithinEnvelope` — the container is a `GeoBox` within the CSV
-  envelope limits (halfX ≤ 2200, halfY ≤ 3200, halfZ ≤ 200 mm).
 - `UBTHasSensitiveVolume` — the returned container is a `GeoVFullPhysVol`.
 - `UBTHasSevenRegions` — the container holds the seven tile regions.
 - `UBTTileCount` — the regions contain 47 000 tiles in total.
-- `UBTTileGridAndCopyNumbers` — every tile sits on its region's grid, with
-  copy number `ix · nY + iy`.
+- `UBTTileGridAndCopyNumbers` — every region has the grid written out in the
+  test, every tile sits on it with copy number
+  `tileCopyNumber(region, ix · nY + iy)`, and the regions share one tile
+  volume per granularity.
+
+The container's size against the EDMS envelope is checked at compile time in
+`include/SHiP/geometry/Layout.h`.
 
 ## Status
 
@@ -96,7 +115,8 @@ the shared catalogue.
 - [x] Fine / coarse dual-granularity tiling
 - [x] `GeoFullPhysVol` container as a sensitive tree-top
 - [ ] Per-tile SiPM readout geometry
-- [ ] Register tiles as sensitive volumes in the simulation (currently by name)
+- [ ] Register tiles as sensitive volumes in the simulation, identified by
+      their copy number
 - [ ] Verification against GDML / TDR tile map
 
 ## TODO
