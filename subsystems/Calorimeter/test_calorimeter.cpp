@@ -333,6 +333,17 @@ TEST_CASE("HplBuilderRejectsCopyNumberOverflow", "[calorimeter]") {
                     std::runtime_error);
 }
 
+TEST_CASE("HplBuilderRejectsNonPositiveWidth", "[calorimeter]") {
+    const HplBuild hpl;
+    // A negative width far outside the int range must not reach the int
+    // conversion in fibresPerSublayer().
+    for (const auto width : {-5.0e9 * mm, -1.0 * mm, 0.0 * mm}) {
+        CHECK_THROWS_AS(SHiP::geometry::calo_fibre_hp::makeLayer(hpl.al, hpl.ps, width, 10.0 * mm,
+                                                                 1.0 * mm, 0.5 * mm, true),
+                        std::runtime_error);
+    }
+}
+
 TEST_CASE("HplFibreCountToleratesRounding", "[calorimeter]") {
     // 0.3 / 0.1 is 2.9999999999999996 in double precision; plain truncation
     // would drop a fibre from every row.
