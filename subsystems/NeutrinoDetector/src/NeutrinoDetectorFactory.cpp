@@ -367,7 +367,7 @@ void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* i
 
     for (int s = 0; s < s_hcal_n_sections; ++s) {
         // iron gets wider in x from one section to the next,
-        // and steel fills the rest on the section on both sides
+        // and steel fills the rest of the section on both sides
         const LengthMm iron_section_X = gsl::at(s_hcal_section_iron_x, s);
         const double iron_halfX = 0.5 * gm(iron_section_X);
 
@@ -383,13 +383,11 @@ void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* i
 
         // Per-section shared log volumes (reused across all 14 layers).
         const auto* ironLog = new GeoLogVol(
-            sTag + "/Fe", new GeoBox(iron_halfX, 0.5 * gm(section_XY), 0.5 * gm(s_hcal_iron)),
-            iron);
+            sTag + "/Fe", new GeoBox(iron_halfX, halfXY, 0.5 * gm(s_hcal_iron)), iron);
         const GeoLogVol* steelLog = nullptr;
         if (steel_section_X > 0.0 * mm) {
-            steelLog = new GeoLogVol(
-                sTag + "/steel_support",
-                new GeoBox(steel_halfX, 0.5 * gm(section_XY), 0.5 * gm(s_hcal_iron)), steel);
+            steelLog = new GeoLogVol(sTag + "/steel_support",
+                                     new GeoBox(steel_halfX, halfXY, 0.5 * gm(s_hcal_iron)), steel);
         }
         auto const* fibreEnvLog =
             new GeoLogVol(sTag + "/Fibre_ENV", new GeoBox(envHalfXY, envHalfXY, gm(envHalfZ)), air);
