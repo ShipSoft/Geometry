@@ -130,7 +130,7 @@ PVLink buildWith(Materials& materials, [[maybe_unused]] Publishers& publishers) 
  */
 class SubsystemSelection {
    public:
-    /// No names: place every subsystem.
+    /// No names: place the default configuration (Configurations.h).
     SubsystemSelection() = default;
 
     /// @param names The names, e.g. `{"Target", "Magnet"}`.
@@ -165,7 +165,9 @@ class SubsystemSelection {
  * does not depend on registration order.
  *
  * @param publishers Receives the volumes the subsystems publish.
- * @param only Subsystem names to place; an empty selection places all of them.
+ * @param only Subsystem names to place; an empty selection places the default
+ *             configuration (Configurations.h), not everything registered:
+ *             the registry can hold alternative versions of one detector.
  * @return The world physical volume, owning the placed subsystems. Keep the
  *         returned pointer (or another GeoIntrusivePtr to the world) for as
  *         long as the world is used: the world is freed with the last one.
@@ -183,6 +185,22 @@ class SubsystemSelection {
  * volumes.
  */
 [[nodiscard]] GeoIntrusivePtr<GeoPhysVol> assembleGeometry(const SubsystemSelection& only = {});
+
+/**
+ * @brief Assemble one of the named configurations of Configurations.h.
+ *
+ * @param publishers Receives the volumes the subsystems publish.
+ * @param name The configuration name, e.g. "hcal-ship-v1".
+ * @return The world physical volume, owned as for assembleGeometry().
+ * @throws std::invalid_argument if there is no such configuration.
+ * @throws UnknownSubsystem if it lists a subsystem that is not registered.
+ * @throws std::runtime_error as assembleGeometry().
+ */
+[[nodiscard]] GeoIntrusivePtr<GeoPhysVol> assembleConfiguration(Publishers& publishers,
+                                                                std::string_view name);
+
+/// @brief As above, discarding whatever the subsystems publish.
+[[nodiscard]] GeoIntrusivePtr<GeoPhysVol> assembleConfiguration(std::string_view name);
 
 /**
  * @brief Build a single subsystem on its own, in its local frame.

@@ -94,8 +94,12 @@ python3 tests/check_clashes.py build/gmclash_report.json tests/known_clashes.jso
 ### Build Geometry
 
 ```bash
-# Build the complete SHiP geometry
+# Build the complete SHiP geometry, in its default configuration
 ./build/apps/build_geometry [-o output_file.db]
+
+# Build another configuration, and list them
+./build/apps/build_geometry --config <name> [-o output_file.db]
+./build/apps/build_geometry --list-configs
 
 # Assemble a selection of subsystems into the world
 ./build/apps/build_geometry <Name> <Name> ... [-o output_file.db]
@@ -114,13 +118,30 @@ pixi exec -s geomodel-visualization gmex output_file.db
 `pixi run visualisation` renders the standard figures without a display; see
 [visualisation/README.md](visualisation/README.md).
 
-With no subsystem named, the complete detector is built. Naming subsystems (as
-spelled by `--list`, e.g. `Calorimeter`) assembles those into the world at their
-declared placements. `--standalone` instead builds exactly one named subsystem
+With no subsystem named, a complete detector is built: the default
+[configuration](#configurations), or the one given with `--config`. Naming
+subsystems (as spelled by `--list`, e.g. `Calorimeter`) assembles those into
+the world at their declared placements. `--standalone` instead builds exactly one named subsystem
 by itself, in its own local frame at the origin, with no world around it.
 
 The output file is set with `-o`; the default is `ship_geometry.db` for the full
 build, `ship_selection.db` for a selection, and `<Name>.db` with `--standalone`.
+
+### Configurations
+
+One commit can hold several versions of a detector, each a subsystem of its
+own. A configuration names the subsystems that make up one complete detector.
+They are listed in `include/SHiP/geometry/Configurations.h`, so the commit hash
+and the configuration name together identify a geometry.
+
+| Configuration | Contents |
+|---------------|----------|
+| `hcal-ship-v1` (default) | SplitCal ECAL with the SHiP iron/PVT HCAL (`Calorimeter`) |
+
+A name keeps its meaning: a new version of a detector gets a new name, and the
+name of a deleted configuration goes into `kRetiredConfigurations` so that it is
+not used again. A new subsystem has to be added to at least one configuration,
+or `test_registry` fails.
 
 ### Installing
 
@@ -173,8 +194,9 @@ REGISTER_SUBSYSTEM(FooFactory)
 
 The assembler names no subsystem. `assembleGeometry()`, also reachable via
 `DetectorBuilder::build()`, iterates the registry, builds the world (the subsystem whose descriptor sets `isWorld`, i.e. the Cavern), and
-places every other registered subsystem at its declared position, ordered by
-`(z, id)`. A single subsystem can be built on its own, in its local frame,
+places the subsystems of the default configuration at their declared positions,
+ordered by `(z, id)`. `assembleConfiguration("...")` does the same for another
+configuration. A single subsystem can be built on its own, in its local frame,
 with `buildSubsystem("Foo")`. The descriptor type lives in
 `include/SHiP/geometry/SubsystemDescriptor.h`, and the registry and macro in
 `include/SHiP/geometry/SubsystemRegistry.h`.
@@ -208,7 +230,7 @@ The registry passes a `Publishers` to every factory that takes one, and adds
 what they publish to the caller's only once the whole build has succeeded; if
 it fails, or a key is already taken, the caller's `Publishers` is unchanged.
 The overloads without it (`DetectorBuilder::build()`, `assembleGeometry(only)`,
-`buildSubsystem(name)`) discard what is published, which is all that building
+`assembleConfiguration(name)`, `buildSubsystem(name)`) discard what is published, which is all that building
 the geometry for simulation needs. A tool that writes a .db passes its own and
 saves it with the tree (`include/SHiP/geometry/WritePublished.h`):
 
@@ -246,7 +268,9 @@ published.
    `<Name>Factory_linkAnchor()` that `REGISTER_SUBSYSTEM` defines, so the
    linker keeps the library and its registration. The factory therefore has to
    be called `<Name>Factory`; otherwise `ship_geometry` fails to link.
-5. **Docs**: update the subsystem `README.md` with geometry tree, materials,
+5. **Configuration**: add `<Name>` to a configuration in
+   `include/SHiP/geometry/Configurations.h`, and its container to `Layout.h`
+6. **Docs**: update the subsystem `README.md` with geometry tree, materials,
    and status
 
 ## Structure

@@ -4,19 +4,23 @@
 // Build the SHiP GeoModel geometry and serialise it to a GeoModel SQLite (.db).
 //
 // Usage:
-//   build_geometry [-o <file>] [--standalone] [Name ...]
-//   build_geometry --list
+//   build_geometry [-o <file>] [--config <name>]
+//   build_geometry [-o <file>] [--standalone] Name ...
+//   build_geometry --list | --list-configs
 //
-//   build_geometry                          # full detector           -> ship_geometry.db
-//   build_geometry -o out.db                # full detector           -> out.db
+//   build_geometry                          # default configuration   -> ship_geometry.db
+//   build_geometry -o out.db                # default configuration   -> out.db
+//   build_geometry --config hcal-ship-v1    # that configuration      -> ship_geometry.db
 //   build_geometry Target Magnet            # those two, world-placed -> ship_selection.db
 //   build_geometry --standalone Calorimeter # on its own, local frame -> Calorimeter.db
 //
 // Every non-flag token names a subsystem, spelled as --list spells it; the
 // output file is set only with -o. Named subsystems are placed in the world at
 // the positions their descriptors declare, unless --standalone is given, which
-// builds exactly one subsystem on its own at the origin.
+// builds exactly one subsystem on its own at the origin. The configurations
+// are defined in Configurations.h.
 
+#include "SHiP/geometry/Configurations.h"
 #include "SHiP/geometry/Publishing.h"
 #include "SHiP/geometry/SubsystemRegistry.h"
 #include "SHiP/geometry/WritePublished.h"
@@ -56,22 +60,34 @@ void logToStderr() {
 /// @brief Print how to call the tool. @param out Where to write it.
 void printUsage(std::ostream& out) {
     out << "Usage:\n"
-           "  build_geometry [-o <file>] [--standalone] [Name ...]\n"
-           "  build_geometry --list\n"
+           "  build_geometry [-o <file>] [--config <name>]\n"
+           "  build_geometry [-o <file>] [--standalone] Name ...\n"
+           "  build_geometry --list | --list-configs\n"
            "\n"
            "  -o, --output <file>  Write the geometry here. Defaults to\n"
            "                       ship_geometry.db for the full detector,\n"
            "                       <Name>.db with --standalone, and\n"
            "                       ship_selection.db for a selection.\n"
+           "      --config <name>  Build this detector configuration.\n"
            "      --standalone     Build exactly one named subsystem on its own,\n"
            "                       in its local frame at the origin, with no\n"
            "                       world around it.\n"
            "      --list           Print the available subsystem names.\n"
+           "      --list-configs   Print the available configurations, the\n"
+           "                       default first.\n"
            "  -h, --help           Print this message.\n"
            "\n"
-           "Every non-flag token names a subsystem. With none named, the complete\n"
-           "detector is built; named subsystems are placed in the world at their\n"
-           "declared positions unless --standalone is given.\n";
+           "Every non-flag token names a subsystem. With none named, a complete\n"
+           "detector is built: the default configuration, or the one given with\n"
+           "--config. Named subsystems are placed in the world at their declared\n"
+           "positions unless --standalone is given.\n";
+}
+
+/// @brief Print the name and description of every configuration.
+void printConfigurations(std::ostream& out) {
+    for (const auto& configuration : SHiP::geometry::kConfigurations) {
+        out << configuration.name << "\t" << configuration.description << "\n";
+    }
 }
 
 }  // namespace
@@ -80,15 +96,18 @@ void printUsage(std::ostream& out) {
  * @brief Entry point: parse the arguments, build, and serialise to SQLite.
  *
  * @param argc Argument count.
- * @param argv Flags (`--list`, `-o <file>`, `--standalone`, `--help`) and any
- *             number of subsystem names as spelled by `--list`.
- * @return 0 on success, 1 on a bad argument, an unknown subsystem, a null
- *         geometry, or a filesystem error preparing the output file.
+ * @param argv Flags (`--list`, `--list-configs`, `-o <file>`,
+ *             `--config <name>`, `--standalone`, `--help`) and any number of
+ *             subsystem names as spelled by `--list`.
+ * @return 0 on success, 1 on a bad argument, an unknown subsystem or
+ *         configuration, a null geometry, or a filesystem error preparing the
+ *         output file.
  */
 int main(int argc, char* argv[]) {
     logToStderr();
 
     std::string outputFile;
+    std::string configuration;       // given with --config
     std::vector<std::string> names;  // requested subsystem(s)
     bool standalone = false;
 
@@ -99,6 +118,10 @@ int main(int argc, char* argv[]) {
             for (const auto& n : SHiP::geometry::subsystemNames()) {
                 std::cout << n << "\n";
             }
+            return 0;
+        }
+        if (arg == "--list-configs") {
+            printConfigurations(std::cout);
             return 0;
         }
         if (arg == "-h" || arg == "--help") {
@@ -114,6 +137,19 @@ int main(int argc, char* argv[]) {
                 return 1;
             }
             outputFile = argv[++i];
+        } else if (arg == "--config") {
+            if (i + 1 >= argc || std::string_view(argv[i + 1]).starts_with('-')) {
+                spdlog::error("--config needs a configuration name.");
+                printUsage(std::cerr);
+                return 1;
+            }
+            configuration = argv[++i];
+            if (SHiP::geometry::findConfiguration(configuration) == nullptr) {
+                spdlog::error("Unknown configuration: '{}'. Available configurations:",
+                              configuration);
+                printConfigurations(std::cerr);
+                return 1;
+            }
         } else if (arg == "--standalone") {
             standalone = true;
         } else if (arg.starts_with("-")) {
@@ -144,6 +180,15 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    if (!configuration.empty() && !names.empty()) {
+        spdlog::error("--config builds a complete detector; name no subsystems with it.");
+        printUsage(std::cerr);
+        return 1;
+    }
+    if (configuration.empty() && names.empty()) {
+        configuration = SHiP::geometry::kDefaultConfiguration.name;
+    }
+
     // Owns the tree: it is freed when this goes out of scope.
     PVConstLink geometry;
     // Collects the volumes the factories publish while building (see
@@ -161,9 +206,9 @@ int main(int argc, char* argv[]) {
                 outputFile = names[0] + ".db";
             }
         } else if (names.empty()) {
-            // Default: the complete detector.
-            geometry = SHiP::geometry::assembleGeometry(publishers);
-            label = "full SHiP geometry";
+            // A complete detector.
+            geometry = SHiP::geometry::assembleConfiguration(publishers, configuration);
+            label = "full SHiP geometry (" + configuration + ")";
             if (outputFile.empty()) {
                 outputFile = "ship_geometry.db";
             }
