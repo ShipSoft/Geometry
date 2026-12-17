@@ -100,6 +100,23 @@ class UpstreamTaggerFactory {
     static constexpr auto s_coarseFace =
         40.0 * units::mm;  ///< coarse tile full transverse size = pitch
 
+    // ── Tile copy numbers ───────────────────────────────────────────────
+    /// A tile's copy number is `region * s_tileCopyNumberStride + k`: region
+    /// is its region's index (0-6, also the region envelope's copy number)
+    /// and k = ix · nY + iy its place in the region's grid. It is unique
+    /// across the tagger, so the tile's copy number alone identifies a hit.
+    static constexpr int s_tileCopyNumberStride = 100000;
+
+    static constexpr int tileCopyNumber(int region, int tile) {
+        return (region * s_tileCopyNumberStride) + tile;
+    }
+    static constexpr int regionOfTileCopyNumber(int copyNumber) {
+        return copyNumber / s_tileCopyNumberStride;
+    }
+    static constexpr int tileOfTileCopyNumber(int copyNumber) {
+        return copyNumber % s_tileCopyNumberStride;
+    }
+
    private:
     Materials& m_materials;
 };
