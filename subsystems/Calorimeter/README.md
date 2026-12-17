@@ -118,24 +118,26 @@ above the bar. The bar logical volumes are
 
 Counting up the Geant4 touchable history from the step point:
 
-| Depth | Fibre step                                  | Bar step                                |
-|-------|---------------------------------------------|-----------------------------------------|
-| 0     | `HPL_Core`, no copy number                  | bar, copy number = bar index            |
-| 1     | cladding, `fibreCopyNumber(sublayer, index)`; orientation (`V`/`H`) in the name | layer envelope, `layerCopyNumber()` |
-| 2     | casing, `layerCopyNumber()`                 | `/SHiP/calorimeter` container           |
-| 3     | `/SHiP/calorimeter` container               |                                         |
+| Depth | Fibre step                                  | Bar step                                | Absorber step                           |
+|-------|---------------------------------------------|-----------------------------------------|-----------------------------------------|
+| 0     | `HPL_Core`, no copy number                  | bar, copy number = bar index            | plate (`lead_plate` or `iron_plate`), `layerCopyNumber()` |
+| 1     | cladding, `fibreCopyNumber(sublayer, index)`; orientation (`V`/`H`) in the name | layer envelope, `layerCopyNumber()` | `/SHiP/calorimeter` container |
+| 2     | casing, `layerCopyNumber()`                 | `/SHiP/calorimeter` container           |                                         |
+| 3     | `/SHiP/calorimeter` container               |                                         |                                         |
 
 So for a fibre the layer is `GetCopyNumber(2)` and the fibre
 `GetCopyNumber(1)`; for a bar the layer is `GetCopyNumber(1)` and the bar
-`GetCopyNumber(0)`.
+`GetCopyNumber(0)`; for an absorber plate the layer is `GetCopyNumber(0)`.
 
 > [!WARNING]
-> One Geant4 physical volume per bar type, and per fibre within a casing,
-> is reused in every slot. A sensitive detector or digitiser that caches a
-> lookup by `G4VPhysicalVolume*`, or keys it on the step volume's name,
-> gets the first layer's layer and module for every layer, and nothing
-> shows that it went wrong. Identify hits only through the touchable
-> history (`GetCopyNumber(depth)` / `GetVolume(depth)`).
+> One Geant4 physical volume per bar type, per fibre within a casing, and
+> per absorber plate (lead and iron) is reused in every slot. A sensitive
+> detector, a digitiser, or code scoring energy in the absorbers (sampling
+> fraction, leakage) that caches a lookup by `G4VPhysicalVolume*`, or keys
+> it on the step volume's name, gets the first layer's layer and module
+> for every layer, and nothing shows that it went wrong. Identify hits
+> only through the touchable history (`GetCopyNumber(depth)` /
+> `GetVolume(depth)`).
 
 Sharing also means that all layers of one type are the same volume. A
 per-layer misalignment or a dead channel in one layer cannot be added as
