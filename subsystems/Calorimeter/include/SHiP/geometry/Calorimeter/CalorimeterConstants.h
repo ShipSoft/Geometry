@@ -138,9 +138,9 @@ inline constexpr auto kTotalStackZ =
     sectionZ(kEcalLayers, kLeadThickness) + kGapEcalHcal + sectionZ(kHcalLayers, kIronThickness);
 
 /// Child volumes one section contributes to the container, per module. Every
-/// layer places exactly one volume directly under the container (a layer
-/// envelope, or the bare iron plate in the HCAL); AirGap places none and only
-/// advances the z cursor.
+/// layer places exactly one volume directly under the container: the shared
+/// bar-layer envelope, HPL casing or absorber plate of its type. AirGap
+/// places none and only advances the z cursor.
 constexpr int sectionVolumeCount(std::span<const LayerCode> codes) {
     using enum LayerCode;
     int n = 0;

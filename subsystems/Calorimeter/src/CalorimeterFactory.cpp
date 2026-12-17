@@ -71,21 +71,6 @@ static_assert(static_cast<int>(LayerCode::WidePVT_H) == 0 &&
               "the shared-layer table follows the order of LayerCode");
 using SharedLayers = std::array<SharedLayer, kSharedLayerCount>;
 
-/// A lead plate in an air envelope of its own size, both named @p name.
-GeoIntrusivePtr<GeoPhysVol> leadInEnvelope(const std::string& name,
-                                           const GeoIntrusivePtr<const GeoLogVol>& leadLog,
-                                           const GeoIntrusivePtr<const GeoMaterial>& air,
-                                           double thickness) {
-    const double plateXY = gm(calo::kPlateXY);
-    const auto env = make_intrusive<GeoPhysVol>(make_intrusive<GeoLogVol>(
-        name + "_env", make_intrusive<GeoBox>(0.5 * plateXY, 0.5 * plateXY, 0.5 * thickness), air));
-    env->add(make_intrusive<GeoNameTag>(name));
-    env->add(make_intrusive<GeoIdentifierTag>(0));
-    env->add(make_intrusive<GeoTransform>(GeoTrf::Translate3D(0, 0, 0)));
-    env->add(make_intrusive<GeoPhysVol>(leadLog));
-    return env;
-}
-
 /**
  * Places the layers of one module in the container, front to back, keeping
  * the z cursor and the layer count. Layers are counted from 0 in each module;
@@ -98,24 +83,20 @@ class ModuleStack {
     struct Section {
         std::string_view prefix;  ///< "ecal" or "hcal"
         std::span<const LayerCode> layerCodes;
-        GeoIntrusivePtr<const GeoLogVol> absorberLog;
+        GeoIntrusivePtr<GeoPhysVol> absorber;  ///< the section's plate, shared by all its slots
         units::LengthMm absorberThickness;
-        bool absorberNeedsEnvelope;    ///< ECAL lead: true, HCAL iron: false
+        bool numberAbsorbers;          ///< HCAL: name each plate by its index
         bool incrementGlobalOnAirGap;  ///< ECAL: false, HCAL: true
     };
 
-    ModuleStack(GeoPhysVol& container, const SharedLayers& shared,
-                const GeoIntrusivePtr<const GeoMaterial>& air, int moduleX, int moduleY,
+    ModuleStack(GeoPhysVol& container, const SharedLayers& shared, int moduleX, int moduleY,
                 double offsetX, double offsetY)
         : m_container(&container),
           m_shared(&shared),
-          m_air(air),
           m_module(calo::moduleIndex(moduleX, moduleY)),
           m_moduleTag(std::format("_MX{}Y{}", moduleX, moduleY)),
           m_offsetX(offsetX),
           m_offsetY(offsetY) {}
-
-    [[nodiscard]] const std::string& moduleTag() const { return m_moduleTag; }
 
     /// Leaves a gap of @p thickness before the next layer.
     void skip(units::LengthMm thickness) { m_z += gm(thickness); }
@@ -128,7 +109,6 @@ class ModuleStack {
 
     GeoPhysVol* m_container;
     const SharedLayers* m_shared;
-    GeoIntrusivePtr<const GeoMaterial> m_air;
     int m_module;
     std::string m_moduleTag;
     double m_offsetX;
@@ -168,13 +148,10 @@ void ModuleStack::placeSection(const Section& sec) {
 
         const auto basePath = std::format("/SHiP/calorimeter/{}/gl{}", sec.prefix, globalLayerIdx);
         if (code == Absorber) {
-            if (sec.absorberNeedsEnvelope) {
-                const auto name = std::format("{}_lead{}", basePath, m_moduleTag);
-                place(name, leadInEnvelope(name, sec.absorberLog, m_air, gm(thickness)), thickness);
-            } else {
-                place(std::format("{}_iron_{}{}", basePath, absorberIdx, m_moduleTag),
-                      make_intrusive<GeoPhysVol>(sec.absorberLog), thickness);
-            }
+            const auto name = sec.numberAbsorbers
+                                  ? std::format("{}_iron_{}{}", basePath, absorberIdx, m_moduleTag)
+                                  : std::format("{}_lead{}", basePath, m_moduleTag);
+            place(name, sec.absorber, thickness);
             ++absorberIdx;
             ++globalLayerIdx;
             continue;
@@ -189,35 +166,30 @@ void ModuleStack::placeSection(const Section& sec) {
     }
 }
 
+/// The absorber plates, each built once and placed in every absorber slot of
+/// its section in every module.
+struct SharedAbsorbers {
+    GeoIntrusivePtr<GeoPhysVol> lead;
+    GeoIntrusivePtr<GeoPhysVol> iron;
+};
+
 /// Places one module's ECAL and HCAL layers in @p container.
-void placeModule(GeoPhysVol& container, const SharedLayers& shared, const CaloMaterials& mats,
-                 int moduleX, int moduleY, double offsetX, double offsetY) {
-    const double plateXY = gm(calo::kPlateXY);
-
-    ModuleStack stack(container, shared, mats.air, moduleX, moduleY, offsetX, offsetY);
-
-    // One lead and one iron logical volume per module, shared by its plates.
-    const auto leadLog = make_intrusive<GeoLogVol>(
-        "/SHiP/calorimeter/lead_plate" + stack.moduleTag(),
-        make_intrusive<GeoBox>(0.5 * plateXY, 0.5 * plateXY, 0.5 * gm(calo::kLeadThickness)),
-        mats.lead);
-    const auto ironLog = make_intrusive<GeoLogVol>(
-        "/SHiP/calorimeter/iron_plate" + stack.moduleTag(),
-        make_intrusive<GeoBox>(0.5 * plateXY, 0.5 * plateXY, 0.5 * gm(calo::kIronThickness)),
-        mats.iron);
-
+void placeModule(GeoPhysVol& container, const SharedLayers& shared,
+                 const SharedAbsorbers& absorbers, int moduleX, int moduleY, double offsetX,
+                 double offsetY) {
+    ModuleStack stack(container, shared, moduleX, moduleY, offsetX, offsetY);
     stack.placeSection({.prefix = "ecal",
                         .layerCodes = calo::kEcalLayers,
-                        .absorberLog = leadLog,
+                        .absorber = absorbers.lead,
                         .absorberThickness = calo::kLeadThickness,
-                        .absorberNeedsEnvelope = true,
+                        .numberAbsorbers = false,
                         .incrementGlobalOnAirGap = false});
     stack.skip(calo::kGapEcalHcal);
     stack.placeSection({.prefix = "hcal",
                         .layerCodes = calo::kHcalLayers,
-                        .absorberLog = ironLog,
+                        .absorber = absorbers.iron,
                         .absorberThickness = calo::kIronThickness,
-                        .absorberNeedsEnvelope = false,
+                        .numberAbsorbers = true,
                         .incrementGlobalOnAirGap = true});
 }
 
@@ -240,8 +212,9 @@ GeoIntrusivePtr<GeoPhysVol> CalorimeterFactory::build() {
         make_intrusive<GeoLogVol>("/SHiP/calorimeter", containerBox, mats.air);
     const auto containerPhys = make_intrusive<GeoPhysVol>(containerLog);
 
-    // Every scintillator layer of one type is identical, so each type is built
-    // once, filled, and placed in every slot of every module.
+    // Every layer of one type is identical, so each type is built once,
+    // filled, and placed in every slot of every module: the scintillator
+    // layers here, the absorber plates below.
     const double plateXY = gm(calo::kPlateXY);
     const double scintZ = gm(calo::kScintThickness);
     const double wideW = gm(calo::kWidePVTBarPitch);
@@ -280,13 +253,22 @@ GeoIntrusivePtr<GeoPhysVol> CalorimeterFactory::build() {
         hplLayer("hpl_x", false),
     };
 
+    const auto plate = [&](std::string_view name, const GeoIntrusivePtr<const GeoMaterial>& mat,
+                           units::LengthMm thickness) {
+        return make_intrusive<GeoPhysVol>(make_intrusive<GeoLogVol>(
+            std::format("/SHiP/calorimeter/{}", name),
+            make_intrusive<GeoBox>(0.5 * plateXY, 0.5 * plateXY, 0.5 * gm(thickness)), mat));
+    };
+    const SharedAbsorbers absorbers{.lead = plate("lead_plate", mats.lead, calo::kLeadThickness),
+                                    .iron = plate("iron_plate", mats.iron, calo::kIronThickness)};
+
     const double x0 = -0.5 * (calo::kModuleNX - 1) * gm(calo::kModulePitchX);
     const double y0 = -0.5 * (calo::kModuleNY - 1) * gm(calo::kModulePitchY);
 
     for (int iy = 0; iy < calo::kModuleNY; ++iy) {
         for (int ix = 0; ix < calo::kModuleNX; ++ix) {
-            placeModule(*containerPhys, shared, mats, ix, iy, x0 + (ix * gm(calo::kModulePitchX)),
-                        y0 + (iy * gm(calo::kModulePitchY)));
+            placeModule(*containerPhys, shared, absorbers, ix, iy,
+                        x0 + (ix * gm(calo::kModulePitchX)), y0 + (iy * gm(calo::kModulePitchY)));
         }
     }
 
