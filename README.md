@@ -143,6 +143,28 @@ name of a deleted configuration goes into `kRetiredConfigurations` so that it is
 not used again. A new subsystem has to be added to at least one configuration,
 or `test_registry` fails.
 
+#### Which geometry is in a file?
+
+`build_geometry` records it in the table `SHiPGeometryIdentity` of every
+database it writes, and `validate_geometry` prints it:
+
+```bash
+sqlite3 ship_geometry.db "SELECT value FROM SHiPGeometryIdentity WHERE key = 'id'"
+# 6fcbc802d738/hcal-ship-v1
+```
+
+The other keys are `commit` (the full hash), `modified`, `configuration`,
+`subsystems` and `version`. Quote commits that are on `main`: rebasing a pull
+request changes its hashes. Two kinds of file should not be used for production,
+because the id does not say what is in them:
+
+- `<commit>-modified/…` was built with uncommitted changes or untracked files;
+- `…/custom` holds a selection of subsystems rather than a configuration.
+
+A build from a source tarball, such as the conda package, takes the commit from
+`.git_archival.txt`, which `git archive` fills in. It cannot tell whether the
+files were changed afterwards, so `modified` is `unknown` there.
+
 ### Installing
 
 ```bash

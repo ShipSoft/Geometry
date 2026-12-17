@@ -1,0 +1,4 @@
+# git archive, and so GitHub's source tarballs, write the commit hash into this
+# file. cmake/GitInfo.cmake reads it when there is no .git directory, as in the
+# conda package build.
+.git_archival.txt export-subst

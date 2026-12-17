@@ -47,6 +47,19 @@ add_test(
 )
 set_tests_properties(BuildAndReadBack PROPERTIES FIXTURES_SETUP geometry_db)
 
+# The database says which configuration it holds.
+add_test(
+    NAME GeometryIdentityRecorded
+    COMMAND validate_geometry ship_test_readback.db
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+)
+set_tests_properties(
+    GeometryIdentityRecorded
+    PROPERTIES
+        FIXTURES_REQUIRED geometry_db
+        PASS_REGULAR_EXPRESSION "configuration: hcal-ship-v1"
+)
+
 # Overlap check: run gmclash (Geant4 CheckOverlaps) on the geometry that
 # BuildAndReadBack wrote, and compare its report with known_clashes.json. With
 # 100 random points per volume this takes a few minutes; skip it with
