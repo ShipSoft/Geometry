@@ -62,9 +62,9 @@ void write(const std::string& dbFile, const std::string& configuration,
     execute("CREATE TABLE SHiPGeometryIdentity (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
 
     sqlite3_stmt* prepared = nullptr;
-    const int result = sqlite3_prepare_v2(
-        handle, "INSERT INTO SHiPGeometryIdentity (key, value) VALUES (?, ?)", -1, &prepared,
-        nullptr);
+    const int result =
+        sqlite3_prepare_v2(handle, "INSERT INTO SHiPGeometryIdentity (key, value) VALUES (?, ?)",
+                           -1, &prepared, nullptr);
     std::unique_ptr<sqlite3_stmt, FinalizeStatement> insert(prepared);
     check(result == SQLITE_OK, handle, dbFile);
 
@@ -78,9 +78,8 @@ void write(const std::string& dbFile, const std::string& configuration,
     }};
     for (const auto& [key, value] : rows) {
         // A null destructor is SQLITE_STATIC: the strings outlive the step.
-        const bool bound =
-            sqlite3_bind_text(prepared, 1, key, -1, nullptr) == SQLITE_OK &&
-            sqlite3_bind_text(prepared, 2, value.c_str(), -1, nullptr) == SQLITE_OK;
+        const bool bound = sqlite3_bind_text(prepared, 1, key, -1, nullptr) == SQLITE_OK &&
+                           sqlite3_bind_text(prepared, 2, value.c_str(), -1, nullptr) == SQLITE_OK;
         check(bound && sqlite3_step(prepared) == SQLITE_DONE, handle, dbFile);
         sqlite3_reset(prepared);
     }

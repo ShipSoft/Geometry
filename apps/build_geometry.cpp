@@ -32,6 +32,8 @@
 #include <GeoModelWrite/WriteGeoModel.h>
 
 #include <algorithm>
+#include <cerrno>
+#include <cstdlib>
 #include <filesystem>
 #include <iostream>
 #include <ostream>
@@ -40,6 +42,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <unistd.h>
 #include <utility>
 #include <vector>
 
@@ -97,7 +100,7 @@ std::string contents(const std::string& configuration, const std::vector<std::st
     std::string list;
     const auto append = [&list](std::string_view name) {
         if (!list.empty()) {
-            list += ",";
+            list += ',';
         }
         list += name;
     };
@@ -107,6 +110,64 @@ std::string contents(const std::string& configuration, const std::vector<std::st
         std::ranges::for_each(names, append);
     }
     return list;
+}
+
+/// @brief Create a directory of this process's own next to @p file, and so on
+/// the same file system. @throws std::system_error if that fails.
+std::filesystem::path makeDirectoryNextTo(const std::filesystem::path& file) {
+    std::string path = file.string() + ".XXXXXX";
+    if (mkdtemp(path.data()) == nullptr) {
+        const int error = errno;
+        throw std::system_error(error, std::generic_category(),
+                                "Could not create a directory next to " + file.string());
+    }
+    return path;
+}
+
+/// @brief A private directory, removed at the end with what is left in it.
+class PrivateDirectory {
+   public:
+    /// @param file The directory is created next to this file.
+    explicit PrivateDirectory(const std::filesystem::path& file)
+        : m_path(makeDirectoryNextTo(file)) {}
+    ~PrivateDirectory() {
+        std::error_code ignored;
+        std::filesystem::remove_all(m_path, ignored);
+    }
+    PrivateDirectory(const PrivateDirectory&) = delete;
+    PrivateDirectory& operator=(const PrivateDirectory&) = delete;
+    PrivateDirectory(PrivateDirectory&&) = delete;
+    PrivateDirectory& operator=(PrivateDirectory&&) = delete;
+
+    [[nodiscard]] const std::filesystem::path& path() const { return m_path; }
+
+   private:
+    std::filesystem::path m_path;
+};
+
+/**
+ * @brief Write a geometry, the volumes it publishes and its identity to
+ * @p outputFile, replacing it.
+ *
+ * Both are written to a private file, which is then renamed. So a geometry is
+ * never at the final path without its identity or with that of another build,
+ * even if this one fails halfway or two of them write to the same path.
+ *
+ * @throws std::exception if a step fails; @p outputFile is then untouched.
+ */
+void writeDatabase(const GeoVPhysVol& geometry, const SHiP::geometry::Publishers& publishers,
+                   const std::string& outputFile, const std::string& configuration,
+                   const std::string& subsystems) {
+    const PrivateDirectory directory{outputFile};
+    const std::string file = (directory.path() / "geometry.db").string();
+    {
+        GMDBManager db(file);
+        GeoModelIO::WriteGeoModel writer(db);
+        geometry.exec(&writer);
+        SHiP::geometry::savePublished(writer, publishers);
+    }  // GeoModel closes the file here, before the identity is added to it.
+    SHiP::geometry::identity::write(file, configuration, subsystems);
+    std::filesystem::rename(file, outputFile);
 }
 
 }  // namespace
@@ -119,8 +180,8 @@ std::string contents(const std::string& configuration, const std::vector<std::st
  *             `--config <name>`, `--standalone`, `--help`) and any number of
  *             subsystem names as spelled by `--list`.
  * @return 0 on success, 1 on a bad argument, an unknown subsystem or
- *         configuration, a null geometry, or a filesystem error preparing the
- *         output file.
+ *         configuration, subsystems that exclude each other, a null geometry,
+ *         or a failure to write the output file.
  */
 int main(int argc, char* argv[]) {
     logToStderr();
@@ -264,31 +325,16 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    // The non-throwing overload: remove() is a harmless no-op when the path does
-    // not exist, and a locked or permission-denied file is reported rather than
-    // terminating the tool.
-    std::error_code ec;
-    std::filesystem::remove(outputFile, ec);
-    if (ec) {
-        spdlog::error("Could not remove existing {}: {}", outputFile, ec.message());
-        return 1;
-    }
-
-    spdlog::info("Writing {} to {}", label, outputFile);
-    {
-        GMDBManager db(outputFile);
-        GeoModelIO::WriteGeoModel writer(db);
-        geometry->exec(&writer);
-        SHiP::geometry::savePublished(writer, publishers);
-    }  // GeoModel closes the file here, before the identity is added to it.
-
     // Anything but a named configuration is "custom": the commit and that name
     // do not say what is in it, so it lists the subsystems.
     if (configuration.empty()) {
         configuration = SHiP::geometry::identity::kCustom;
     }
+
+    spdlog::info("Writing {} to {}", label, outputFile);
     try {
-        SHiP::geometry::identity::write(outputFile, configuration, contents(configuration, names));
+        writeDatabase(*geometry, publishers, outputFile, configuration,
+                      contents(configuration, names));
     } catch (const std::exception& e) {
         spdlog::error("{}", e.what());
         return 1;

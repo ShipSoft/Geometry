@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <span>
@@ -59,6 +60,21 @@ const SubsystemInfo& findWorld(const Registry& reg) {
     return *world;
 }
 
+// Throws if two of the named subsystems exclude each other. Placed together,
+// two versions of one detector would overlap.
+void requireNoAlternatives(std::span<const std::string_view> names) {
+    for (auto it = names.begin(); it != names.end(); ++it) {
+        const auto other = std::find_if(std::next(it), names.end(), [&it](std::string_view name) {
+            return areAlternatives(*it, name);
+        });
+        if (other != names.end()) {
+            throw std::invalid_argument("Subsystems '" + std::string(*it) + "' and '" +
+                                        std::string(*other) +
+                                        "' exclude each other: no configuration has both.");
+        }
+    }
+}
+
 // The selected non-world subsystems, ordered deterministically by (z, id),
 // independent of registration order. Requested names are validated up front, so
 // a typo fails clearly rather than silently producing a partial geometry.
@@ -92,6 +108,7 @@ GeoIntrusivePtr<GeoPhysVol> assembleSelection(Publishers& publishers,
     // Validate before building anything. The world must also build a
     // GeoPhysVol (needed to hold child volumes), which is checked below.
     const auto placed = selectPlaced(reg, only);
+    requireNoAlternatives(only);
     const SubsystemInfo& worldInfo = findWorld(reg);
     // Everything that can be checked without building has passed, so only now
     // define the materials and build. Volumes are published into `staged` and

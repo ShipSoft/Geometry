@@ -172,6 +172,8 @@ class SubsystemSelection {
  *         returned pointer (or another GeoIntrusivePtr to the world) for as
  *         long as the world is used: the world is freed with the last one.
  * @throws UnknownSubsystem if a name is not registered.
+ * @throws std::invalid_argument if two of the subsystems exclude each other, see
+ *         areAlternatives() in Configurations.h.
  * @throws std::runtime_error if no world is registered, if more than one is,
  *         or if a factory builds nothing.
  */
