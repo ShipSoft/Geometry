@@ -17,14 +17,14 @@
     "type": "sister",
     "volume": "/SHiP/magnet",
     "other": "/SHiP/trackers",
-    "max_distance_mm": 2348.5,
+    "max_distance_mm": 2583.9,
     "issue": 118
   },
   {
     "type": "sister",
     "volume": "/SHiP/trackers",
-    "other": "/SHiP/cavern",
-    "max_distance_mm": 66.0,
-    "issue": 120
+    "other": "/SHiP/magnet",
+    "max_distance_mm": 940.0,
+    "issue": 118
   }
 ]

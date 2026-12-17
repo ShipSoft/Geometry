@@ -135,7 +135,7 @@ inline constexpr std::array kKnownOverlaps{
     // #118: the trackers container spans the whole magnet along the beam.
     KnownOverlap{.a = kTrackers.path,
                  .b = kMagnet.path,
-                 .region = checks::bounds(-3000, 3000, -3430, 3430, 87220, 92220)},
+                 .region = checks::bounds(-2607, 2607, -3360, 3601, 87220, 92220)},
 };
 
 /// A container with a cavity of another container's shape cut out of it.
@@ -319,21 +319,14 @@ inline constexpr std::array kCavities = [] {
 
 static_assert(checks::firstFailure(kSlots,
                                    [](const Slot& s) {
-                                       return isInCavity(s) || s.path == kTrackers.path ||
-                                              s.path == kCalorimeter.path;
+                                       return isInCavity(s) || s.path == kCalorimeter.path;
                                    }) == checks::npos,
               "a subsystem container reaches into the cavern rock");
-// Known deviations (#120): the ECN3 floor is 3.364 m below the beam, and two
-// containers centred on the beam are taller than that allows outside the yoke
-// pit. The tracker container (half-height 3.43 m) reaches 66 mm into the
-// floor at stations 1 and 4; the calorimeter container (half-height 3.5 m, the
-// EDMS envelope) reaches 136 mm into it, although its modules fit.
-inline constexpr auto kTrackersIntoFloor = 66.0 * detail::mm;
+// Known deviation (#120): the ECN3 floor is 3.364 m below the beam, and the
+// calorimeter container, centred on the beam, is taller than that allows. Its
+// half-height of 3.5 m (the EDMS envelope) reaches 136 mm into the floor,
+// although its modules fit.
 inline constexpr auto kCalorimeterIntoFloor = 136.0 * detail::mm;
-static_assert(!isInCavity(kTrackers),
-              "the tracker container now fits the experiment hall: drop its exception above");
-static_assert(checks::coveredBy(checks::shrunk(kTrackers.box(), kTrackersIntoFloor), kCavities),
-              "the tracker container reaches further into the rock than kTrackersIntoFloor");
 static_assert(!isInCavity(kCalorimeter),
               "the calorimeter container now fits the experiment hall: drop its exception above");
 static_assert(checks::coveredBy(checks::shrunk(kCalorimeter.box(), kCalorimeterIntoFloor),
@@ -394,8 +387,6 @@ static_assert(fitsEnvelopeXY(kDecayVolume, detail::kDecayVolumeWithSBT),
               "the decay volume container is outside its EDMS envelope transversely");
 static_assert(fitsEnvelopeZ(kTrackers, detail::kTrackerRegion),
               "the trackers container is outside its EDMS envelope along z");
-static_assert(fitsEnvelopeXY(kTrackers, detail::kTrackerRegion),
-              "the trackers container is outside its EDMS envelope transversely");
 static_assert(fitsEnvelopeZ(kMagnet, envelopes::kMagnet),
               "the magnet container is outside its EDMS envelope along z");
 static_assert(fitsEnvelopeXY(kTimingDetector, envelopes::kTimingDetector),
@@ -411,6 +402,7 @@ static_assert(fitsEnvelopeXY(kCalorimeter, detail::kCalorimeterRegion),
 inline constexpr auto kNeutrinoDetectorEarlyStart = 3461.0 * detail::mm;  // 3460 mm
 inline constexpr auto kUpstreamTaggerExcessX = 1450.0 * detail::mm;
 inline constexpr auto kUpstreamTaggerExcessY = 1600.0 * detail::mm;
+inline constexpr auto kTrackersExcessY = 101.0 * detail::mm;
 // The timing detector container is 0.5 m deep, its 2026-2 slot 0.46 m.
 inline constexpr auto kTimingDetectorOverhang = 20.0 * detail::mm;
 // The magnet yoke follows the integration CAD model (8.0 m wide), which is
@@ -434,6 +426,12 @@ static_assert(!fitsEnvelopeXY(kMagnet, envelopes::kMagnet),
               "the magnet container now fits the EDMS envelope: assert fitsEnvelopeXY instead");
 static_assert(fitsEnvelopeXY(kMagnet, envelopes::kMagnet, kMagnetExcessX),
               "the magnet container exceeds the EDMS envelope by more than kMagnetExcessX");
+// The tracker stations follow the integration CAD model, which reaches
+// 3.601 m above the beam, 101 mm higher than the EDMS envelope.
+static_assert(!fitsEnvelopeXY(kTrackers, detail::kTrackerRegion),
+              "the trackers container now fits the EDMS envelope: assert fitsEnvelopeXY instead");
+static_assert(fitsEnvelopeXY(kTrackers, detail::kTrackerRegion, detail::zero, kTrackersExcessY),
+              "the trackers container exceeds the EDMS envelope by more than kTrackersExcessY");
 static_assert(!fitsEnvelopeZ(kTimingDetector, envelopes::kTimingDetector),
               "the timing detector now fits the EDMS envelope: assert fitsEnvelopeZ instead");
 static_assert(fitsEnvelopeZ(kTimingDetector, envelopes::kTimingDetector, kTimingDetectorOverhang),

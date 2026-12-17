@@ -19,8 +19,8 @@ The spectrometer dipole between stations 2 and 3 is a separate subsystem
 ## Geometry tree
 
 ```
-/SHiP/trackers (Air, 3000 × 3430 × 6000 mm half-extents)
- ├─ /SHiP/trackers/station_<n> (Air, 3000 × 3430 × 500 mm)   n = 1..4
+/SHiP/trackers (Air, 2607 × 3480.5 × 6000 mm half-extents, centred 120.5 mm above the beam)
+ ├─ /SHiP/trackers/station_<n> (Air, 2607 × 3480.5 × 500 mm)   n = 1..4
  │    └─ /SHiP/trackers/station_<n>/view_<v>/envelope (Air)   v = 0..3
  │       (rotated about Z by the view stereo angle)
  │         ├─ .../frame_body      (Aluminium, hollow rectangle = outer − aperture)
@@ -33,7 +33,10 @@ The spectrometer dipole between stations 2 and 3 is a separate subsystem
 ```
 
 Station Z positions (centres): 84220, 86220, 93220, 95220 mm.
-Position in world: centred at z = 89720 mm (average of stations 1 and 4).
+Position in world: centred at z = 89720 mm (average of stations 1 and 4)
+and 120.5 mm above the beam, so the container stands on the ECN3 floor
+like the stations do. The views are shifted back down by 120.5 mm inside
+the stations, so the straws stay centred on the beam.
 Stations 1-2 are upstream of the magnet, stations 3-4 downstream.
 
 ## Tracker magnet
