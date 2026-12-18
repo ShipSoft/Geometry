@@ -403,8 +403,6 @@ inline constexpr auto kNeutrinoDetectorEarlyStart = 3461.0 * detail::mm;  // 346
 inline constexpr auto kUpstreamTaggerExcessX = 1450.0 * detail::mm;
 inline constexpr auto kUpstreamTaggerExcessY = 1600.0 * detail::mm;
 inline constexpr auto kTrackersExcessY = 101.0 * detail::mm;
-// The timing detector container is 0.5 m deep, its 2026-2 slot 0.46 m.
-inline constexpr auto kTimingDetectorOverhang = 20.0 * detail::mm;
 // The magnet yoke follows the integration CAD model (8.0 m wide), which is
 // wider than the 6.5 m of the EDMS envelope.
 inline constexpr auto kMagnetExcessX = 750.0 * detail::mm;
@@ -432,11 +430,8 @@ static_assert(!fitsEnvelopeXY(kTrackers, detail::kTrackerRegion),
               "the trackers container now fits the EDMS envelope: assert fitsEnvelopeXY instead");
 static_assert(fitsEnvelopeXY(kTrackers, detail::kTrackerRegion, detail::zero, kTrackersExcessY),
               "the trackers container exceeds the EDMS envelope by more than kTrackersExcessY");
-static_assert(!fitsEnvelopeZ(kTimingDetector, envelopes::kTimingDetector),
-              "the timing detector now fits the EDMS envelope: assert fitsEnvelopeZ instead");
-static_assert(fitsEnvelopeZ(kTimingDetector, envelopes::kTimingDetector, kTimingDetectorOverhang),
-              "the timing detector deviates from the EDMS envelope by more than "
-              "kTimingDetectorOverhang");
+static_assert(fitsEnvelopeZ(kTimingDetector, envelopes::kTimingDetector),
+              "the timing detector container is outside its EDMS envelope along z");
 
 // ── Trackers against their neighbours ──────────────────────────────────
 
