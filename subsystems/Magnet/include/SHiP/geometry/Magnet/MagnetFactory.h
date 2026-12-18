@@ -7,9 +7,10 @@
 #include "SHiP/geometry/SubsystemDescriptor.h"
 #include "SHiP/geometry/Units.h"
 
-#include <string>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
+#include <GeoModelKernel/GeoPhysVol.h>
 
-class GeoPhysVol;
+#include <string>
 
 namespace SHiP::geometry {
 
@@ -52,7 +53,7 @@ class MagnetFactory {
      * @brief Build the Magnet geometry
      * @return Pointer to the physical volume
      */
-    [[nodiscard]] GeoPhysVol* build();
+    [[nodiscard]] GeoIntrusivePtr<GeoPhysVol> build();
 
     // Container: the 5 m slot of the integration layout, as wide and high
     // as the yoke.
@@ -63,8 +64,8 @@ class MagnetFactory {
    private:
     Materials& m_materials;
 
-    GeoPhysVol* createYoke();
-    GeoPhysVol* createCoil(const std::string& name);
+    GeoIntrusivePtr<GeoPhysVol> createYoke();
+    GeoIntrusivePtr<GeoPhysVol> createCoil(const std::string& name);
 
     // Yoke dimensions (half-sizes): outer envelope from the CAD model, the
     // inner cutout is 10 mm longer than the yoke so the subtraction leaves
