@@ -95,6 +95,23 @@ cmake -S . -B build -G Ninja \
 """ }
 build = { cmd = "cmake --build build -j", depends-on = ["configure"] }
 test = { cmd = "ctest --test-dir build --output-on-failure", depends-on = ["build"] }
+# The tests under AddressSanitizer, with leak checking, in build-asan/. Leaks
+# inside GeoModel itself are suppressed in tests/lsan.supp. OverlapCheck runs
+# Geant4, which is slow under ASan and leaks by design, so it is left out.
+configure-asan = { cmd = """
+cmake -S . -B build-asan -G Ninja \
+    -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+    -DCMAKE_PREFIX_PATH=$CONDA_PREFIX \
+    "-DCMAKE_CXX_FLAGS=-fsanitize=address -fno-omit-frame-pointer" \
+    -DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address \
+    -DCMAKE_SHARED_LINKER_FLAGS=-fsanitize=address \
+""" }
+build-asan = { cmd = "cmake --build build-asan -j", depends-on = ["configure-asan"] }
+test-asan = { cmd = """
+ASAN_OPTIONS=detect_leaks=1 \
+LSAN_OPTIONS=suppressions=$PIXI_PROJECT_ROOT/tests/lsan.supp \
+ctest --test-dir build-asan --output-on-failure -E OverlapCheck
+""", depends-on = ["build-asan"] }
 geometry = { cmd = "./build/apps/build_geometry -o build/ship_geometry.db", depends-on = ["build"] }
 gdml = { cmd = "gm2gdml -g build/ship_geometry.db -o build/ship_geometry.gdml", depends-on = ["geometry"] }
 # Standard geometry figures, see visualisation/README.md.
