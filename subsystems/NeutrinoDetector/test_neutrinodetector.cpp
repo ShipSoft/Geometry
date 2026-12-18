@@ -30,7 +30,7 @@ using SHiP::geometry::Materials;
 TEST_CASE("NeutrinoDetectorChildCount", "[neutrinodetector]") {
     Materials materials;
     SHiP::geometry::NeutrinoDetectorFactory factory(materials);
-    GeoPhysVol* snd = factory.build();
+    const auto snd = factory.build();
     REQUIRE(snd != nullptr);
     CHECK(snd->getNChildVols() == 6634u);  // NOLINT(readability/check)
 }
@@ -42,7 +42,7 @@ TEST_CASE("NeutrinoDetectorChildCount", "[neutrinodetector]") {
 TEST_CASE("FibrePlanesSharedWithinSection", "[neutrinodetector]") {
     Materials materials;
     SHiP::geometry::NeutrinoDetectorFactory factory(materials);
-    const GeoIntrusivePtr<GeoPhysVol> snd{factory.build()};
+    const auto snd = factory.build();
     REQUIRE(snd);
 
     std::map<std::string, std::set<const GeoVPhysVol*>> planesBySection;
@@ -79,7 +79,7 @@ TEST_CASE("FibrePlanesSharedWithinSection", "[neutrinodetector]") {
 TEST_CASE("HCalSteelSupports", "[neutrinodetector]") {
     Materials materials;
     SHiP::geometry::NeutrinoDetectorFactory factory(materials);
-    const GeoIntrusivePtr<GeoPhysVol> snd{factory.build()};
+    const auto snd = factory.build();
     REQUIRE(snd);
 
     std::map<std::string, std::vector<double>> supportX;  // per layer
