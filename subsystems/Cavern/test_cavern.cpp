@@ -18,7 +18,7 @@ using SHiP::geometry::Materials;
 TEST_CASE("CavernWorldVolume", "[cavern]") {
     Materials materials;
     SHiP::geometry::CavernFactory factory(materials);
-    GeoPhysVol* world = factory.build();
+    const auto world = factory.build();
     REQUIRE(world != nullptr);
     const auto* box = dynamic_cast<const GeoBox*>(world->getLogVol()->getShape());
     REQUIRE(box != nullptr);
@@ -35,7 +35,7 @@ TEST_CASE("CavernWorldVolume", "[cavern]") {
 TEST_CASE("CavernCavities", "[cavern]") {
     Materials materials;
     SHiP::geometry::CavernFactory factory(materials);
-    const GeoPhysVol* world = factory.build();
+    const auto world = factory.build();
     REQUIRE(world->getNChildVols() == 1);
     const GeoVPhysVol* rock = &*world->getChildVol(0);
     REQUIRE(rock->getLogVol()->getName() == std::string("/SHiP/cavern"));
