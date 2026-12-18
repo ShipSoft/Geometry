@@ -5,9 +5,16 @@
 name = "shipgeometry"
 description = "SHiP detector geometry implementation using GeoModel"
 channels = ["https://prefix.dev/ship-experiment/stable", "conda-forge"]
-platforms = ["linux-64", "linux-aarch64"]
+# The SHiP packages (mp-units and up) are built for macOS 13.3, the first
+# release whose libc++ has std::to_chars for floating-point values, which
+# std::format needs.
+platforms = [
+    "linux-64",
+    "linux-aarch64",
+    { name = "osx-arm64-macos-13-3", subdir = "osx-arm64", macos = "13.3" },
+]
 preview = ["pixi-build"]
-requires-pixi = ">=0.68"
+requires-pixi = ">=0.85"
 
 # Lets downstream dev environments (geometry_service, aegir, ...) consume the
 # geometry from source: `shipgeometry = { path = "../geometry" }`. Mirrors
@@ -111,7 +118,7 @@ visualisation = { cmd = "python visualisation/make_visualisations.py", depends-o
 # patterns in .clang-tidy. These use TOML literal strings so the backslashes
 # survive.
 clang-tidy = { cmd = '''
-run-clang-tidy -p build -j $(nproc) -quiet \
+run-clang-tidy -p build -j 0 -quiet \
     -source-filter '^(?!.*(/G__|Dict[.]cxx|/_deps/|/CMakeFiles/)).*' \
     -extra-arg=-isystem$CONDA_PREFIX/include
 ''', depends-on = ["build"] }
@@ -133,7 +140,7 @@ run-clang-tidy -p build -j $(nproc) -quiet \
 clang-tidy-diff = { cmd = '''
 git diff --unified=0 --diff-filter=d --merge-base origin/main -- '*.cpp' '*.hpp' '*.cxx' '*.h' \
     > build/clang-tidy-diff.patch \
-  && python $CONDA_PREFIX/share/clang/clang-tidy-diff.py -p1 -path build -j $(nproc) \
+  && python $CONDA_PREFIX/share/clang/clang-tidy-diff.py -p1 -path build -j 0 \
       -quiet -only-check-in-db -extra-arg=-isystem$CONDA_PREFIX/include \
       < build/clang-tidy-diff.patch
 ''', depends-on = ["build"] }
@@ -207,7 +214,7 @@ mkdir -p coverage/html \
     --filter 'apps/' \
     --exclude 'subsystems/[^/]+/test_[^/]+[.]cpp' \
     --exclude-throw-branches --exclude-unreachable-branches \
-    -j $(nproc) \
+    -j 0 \
     --cobertura coverage/coverage.xml \
     --json-summary-pretty --json-summary coverage/summary.json \
     --markdown-summary coverage/summary.md \
