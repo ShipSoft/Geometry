@@ -7,11 +7,12 @@
 #include "SHiP/geometry/SubsystemDescriptor.h"
 #include "SHiP/geometry/Units.h"
 
+#include <GeoModelKernel/GeoIntrusivePtr.h>
+#include <GeoModelKernel/GeoPhysVol.h>
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
-
-class GeoPhysVol;
 
 namespace SHiP::geometry {
 
@@ -53,7 +54,7 @@ class MuonShieldFactory {
     explicit MuonShieldFactory(Materials& materials);
     ~MuonShieldFactory() = default;
 
-    [[nodiscard]] GeoPhysVol* build();
+    [[nodiscard]] GeoIntrusivePtr<GeoPhysVol> build();
 
     using MagnetData = MuonShieldMagnet;
 
