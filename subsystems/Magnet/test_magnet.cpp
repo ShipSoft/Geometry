@@ -18,7 +18,7 @@ using SHiP::geometry::Materials;
 TEST_CASE("MagnetBuilds", "[magnet]") {
     Materials materials;
     SHiP::geometry::MagnetFactory factory(materials);
-    GeoPhysVol* magnet = factory.build();
+    const auto magnet = factory.build();
     REQUIRE(magnet != nullptr);
     const auto* box = dynamic_cast<const GeoBox*>(magnet->getLogVol()->getShape());
     REQUIRE(box != nullptr);
@@ -30,7 +30,7 @@ TEST_CASE("MagnetBuilds", "[magnet]") {
 TEST_CASE("MagnetHasYokeAndTwoCoilsInTheAperture", "[magnet]") {
     Materials materials;
     SHiP::geometry::MagnetFactory factory(materials);
-    GeoPhysVol* magnet = factory.build();
+    const auto magnet = factory.build();
     REQUIRE(magnet != nullptr);
     REQUIRE(magnet->getNChildVols() == 3);
 
