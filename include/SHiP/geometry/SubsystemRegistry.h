@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "SHiP/geometry/Publishing.h"
 #include "SHiP/geometry/SubsystemDescriptor.h"
 
 #include <GeoModelKernel/GeoPhysVol.h>  // complete GeoPhysVol/GeoVPhysVol for the macro's upcast
@@ -28,8 +29,9 @@ class Materials;
  * in the world.
  */
 struct SubsystemInfo {
-    SubsystemDescriptor desc;                       ///< name, tree node, id and placement
-    std::function<GeoVPhysVol*(Materials&)> build;  ///< builds it in its local frame
+    SubsystemDescriptor desc;  ///< name, tree node, id and placement
+    /// Builds it in its local frame, publishing into the Publishers it is given.
+    std::function<PVLink(Materials&, Publishers&)> build;
 };
 
 /**
@@ -56,11 +58,12 @@ inline std::map<std::string, SubsystemInfo>& registry() {
  * logging dependency, which would otherwise become public to every consumer.
  *
  * @param desc  The subsystem's self-description; desc.name must be unique.
- * @param build Callback building the subsystem in its own local frame.
+ * @param build Callback building the subsystem in its own local frame and
+ *              publishing into the Publishers it is passed.
  * @return Always true, so the call is usable as a static initialiser.
  */
 inline bool registerSubsystem(const SubsystemDescriptor& desc,
-                              std::function<GeoVPhysVol*(Materials&)> build) {
+                              std::function<PVLink(Materials&, Publishers&)> build) {
     const auto result =
         registry().emplace(desc.name, SubsystemInfo{.desc = desc, .build = std::move(build)});
     if (!result.second) {
@@ -92,6 +95,23 @@ class UnknownSubsystem : public std::runtime_error {
     std::string m_name;
 };
 
+namespace detail {
+
+/// The registry's build callback for @p Factory (see REGISTER_SUBSYSTEM): calls
+/// build(publishers) if the factory publishes, and build() otherwise. The
+/// fresh volume the factory returns is owned from here on.
+template <class Factory>
+PVLink buildWith(Materials& materials, [[maybe_unused]] Publishers& publishers) {
+    Factory factory(materials);
+    if constexpr (requires { factory.build(publishers); }) {
+        return PVLink{factory.build(publishers)};
+    } else {
+        return PVLink{factory.build()};
+    }
+}
+
+}  // namespace detail
+
 // ── Generic consumers — these name no subsystem ─────────────────────────────
 
 /**
@@ -102,13 +122,26 @@ class UnknownSubsystem : public std::runtime_error {
  * descriptor declares, in a deterministic order sorted by (z, id) so the result
  * does not depend on registration order.
  *
+ * @param publishers Receives the volumes the subsystems publish.
  * @param only Subsystem names to place; an empty selection places all of them.
- * @return The world physical volume, owning the placed subsystems.
+ * @return The world physical volume, owning the placed subsystems. Keep the
+ *         returned pointer (or another GeoIntrusivePtr to the world) for as
+ *         long as the world is used: the world is freed with the last one.
  * @throws UnknownSubsystem if a name is not registered.
  * @throws std::runtime_error if no world is registered, if more than one is,
- *         or if a factory builds nothing. The world built so far is freed.
+ *         or if a factory builds nothing.
  */
-GeoPhysVol* assembleGeometry(const std::vector<std::string>& only = {});
+[[nodiscard]] GeoIntrusivePtr<GeoPhysVol> assembleGeometry(
+    Publishers& publishers, const std::vector<std::string>& only = {});
+
+/**
+ * @brief As above, discarding whatever the subsystems publish.
+ *
+ * For building the geometry for simulation, where nothing reads the published
+ * volumes.
+ */
+[[nodiscard]] GeoIntrusivePtr<GeoPhysVol> assembleGeometry(
+    const std::vector<std::string>& only = {});
 
 /**
  * @brief Build a single subsystem on its own, in its local frame.
@@ -117,10 +150,15 @@ GeoPhysVol* assembleGeometry(const std::vector<std::string>& only = {});
  * origin rather than at its position in the detector.
  *
  * @param name The subsystem name, as returned by subsystemNames().
- * @return The subsystem's volume in its local frame.
+ * @param publishers Receives the volumes the subsystem publishes.
+ * @return The subsystem's volume in its local frame, freed with the last
+ *         GeoIntrusivePtr to it.
  * @throws UnknownSubsystem if the name is not registered.
  */
-GeoVPhysVol* buildSubsystem(const std::string& name);
+[[nodiscard]] PVLink buildSubsystem(const std::string& name, Publishers& publishers);
+
+/// @brief As above, discarding whatever the subsystem publishes.
+[[nodiscard]] PVLink buildSubsystem(const std::string& name);
 
 /**
  * @brief The names of every registered subsystem, sorted.
@@ -139,7 +177,11 @@ std::vector<std::string> subsystemNames();
  *
  * Placed once in each subsystem's own .cpp (inside namespace SHiP::geometry).
  * The factory must expose `static SubsystemDescriptor descriptor()` and be
- * constructible from `Materials&` with a `build()` returning a volume.
+ * constructible from `Materials&` with a `build()` returning a volume, either as
+ * a GeoIntrusivePtr or as a fresh plain pointer that nothing else holds yet
+ * (the registry takes ownership of it). A factory that publishes volumes
+ * provides `build(Publishers&)` instead (or as well), and that is the one the
+ * registry calls.
  *
  * It also defines `FACTORY_linkAnchor()`, an empty function. Nothing else
  * references the registration, so without it the linker would drop the
@@ -148,12 +190,10 @@ std::vector<std::string> subsystemNames();
  * anchor of every subsystem in SHIP_SUBSYSTEMS, assuming the factory of
  * subsystem <Name> is called <Name>Factory.
  */
-#define REGISTER_SUBSYSTEM(FACTORY)                                                           \
-    namespace {                                                                               \
-    [[maybe_unused]] const bool FACTORY##_registered = ::SHiP::geometry::registerSubsystem(   \
-        FACTORY::descriptor(), [](::SHiP::geometry::Materials& materials) -> ::GeoVPhysVol* { \
-            return FACTORY(materials).build();                                                \
-        });                                                                                   \
-    }                                                                                         \
-    void FACTORY##_linkAnchor();                                                              \
+#define REGISTER_SUBSYSTEM(FACTORY)                                                         \
+    namespace {                                                                             \
+    [[maybe_unused]] const bool FACTORY##_registered = ::SHiP::geometry::registerSubsystem( \
+        FACTORY::descriptor(), &::SHiP::geometry::detail::buildWith<FACTORY>);              \
+    }                                                                                       \
+    void FACTORY##_linkAnchor();                                                            \
     void FACTORY##_linkAnchor() {}

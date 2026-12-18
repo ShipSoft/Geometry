@@ -78,7 +78,7 @@ void checkRightHanded(const GeoVPhysVol* vol, const std::string& path = "") {
 
 TEST_CASE("ConsistencyTest.AllRotationsRightHanded", "[consistency]") {
     DetectorBuilder builder;
-    GeoPhysVol* world = builder.build();
+    const auto world = builder.build();
     REQUIRE(world != nullptr);
 
     checkRightHanded(world, world->getLogVol()->getName());
@@ -86,7 +86,7 @@ TEST_CASE("ConsistencyTest.AllRotationsRightHanded", "[consistency]") {
 
 TEST_CASE("ConsistencyTest.ExpectedSubsystemCount", "[consistency]") {
     DetectorBuilder builder;
-    GeoPhysVol* world = builder.build();
+    const auto world = builder.build();
     REQUIRE(world != nullptr);
 
     const auto subsystems = collectSubsystems(world);
@@ -98,7 +98,7 @@ TEST_CASE("ConsistencyTest.ExpectedSubsystemCount", "[consistency]") {
 // extents the layout assumed.
 TEST_CASE("ConsistencyTest.SubsystemsPlacedAsInLayout", "[consistency]") {
     DetectorBuilder builder;
-    GeoPhysVol* world = builder.build();
+    const auto world = builder.build();
     REQUIRE(world != nullptr);
 
     for (const auto& slot : layout::kSlots) {

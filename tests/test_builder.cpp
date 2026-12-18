@@ -11,13 +11,13 @@ using SHiP::geometry::DetectorBuilder;
 
 TEST_CASE("BuilderTest.BuilderReturnsNonNull", "[builder]") {
     DetectorBuilder builder;
-    GeoPhysVol* world = builder.build();
+    const auto world = builder.build();
     CHECK(world != nullptr);
 }
 
 TEST_CASE("BuilderTest.WorldHasChildren", "[builder]") {
     DetectorBuilder builder;
-    GeoPhysVol* world = builder.build();
+    const auto world = builder.build();
     REQUIRE(world != nullptr);
     CHECK(world->getNChildVols() >= 1u);  // NOLINT(readability/check)
 }

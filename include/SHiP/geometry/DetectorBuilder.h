@@ -3,7 +3,8 @@
 
 #pragma once
 
-class GeoPhysVol;
+#include <GeoModelKernel/GeoIntrusivePtr.h>
+#include <GeoModelKernel/GeoPhysVol.h>
 
 namespace SHiP::geometry {
 
@@ -17,9 +18,14 @@ class DetectorBuilder {
 
     /**
      * @brief Build the complete SHiP detector geometry
-     * @return Pointer to the world physical volume
+     *
+     * Whatever the subsystems publish is discarded; use
+     * assembleGeometry(Publishers&) to write the published volumes into a .db.
+     *
+     * @return The world physical volume, freed with the last
+     *         GeoIntrusivePtr to it
      */
-    [[nodiscard]] GeoPhysVol* build();
+    [[nodiscard]] GeoIntrusivePtr<GeoPhysVol> build();
 };
 
 }  // namespace SHiP::geometry
