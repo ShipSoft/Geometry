@@ -5,11 +5,17 @@
 #include "SHiP/geometry/UpstreamTagger/UpstreamTaggerFactory.h"
 
 #include <GeoModelKernel/GeoBox.h>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
 #include <GeoModelKernel/GeoVFullPhysVol.h>
 #include <GeoModelKernel/GeoVPhysVol.h>
+#include <GeoModelKernel/GeoVolumeCursor.h>
 
+#include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <cmath>
+#include <set>
+#include <string_view>
 
 using SHiP::geometry::Materials;
 
@@ -49,4 +55,78 @@ TEST_CASE("UBTTileCount", "[upstreamtagger]") {
         totalTiles += ubt->getChildVol(i)->getNChildVols();
     }
     CHECK(totalTiles == 47000u);  // NOLINT(readability/check)
+}
+
+// Every tile sits on its region's grid, with copy number
+// tileCopyNumber(region, ix·nY + iy). The expected grids are written out here
+// rather than read from the built geometry, so that a changed region or tile
+// size fails the test; and building the grid differently (one placement per
+// tile or one serial transformer per region) cannot move or renumber a tile.
+TEST_CASE("UBTTileGridAndCopyNumbers", "[upstreamtagger]") {
+    using SHiP::geometry::UpstreamTaggerFactory;
+    struct Expected {
+        std::string_view name;
+        double pitch;  // mm
+        unsigned nX, nY;
+    };
+    // The README's region table, in placement order.
+    constexpr std::array kExpected = std::to_array<Expected>({
+        {"/SHiP/upstream_tagger/fine_left", 20.0, 20, 20},
+        {"/SHiP/upstream_tagger/fine_right", 20.0, 20, 20},
+        {"/SHiP/upstream_tagger/coarse_central", 40.0, 30, 10},
+        {"/SHiP/upstream_tagger/coarse_top", 40.0, 50, 75},
+        {"/SHiP/upstream_tagger/coarse_bottom", 40.0, 50, 75},
+        {"/SHiP/upstream_tagger/ext_left", 20.0, 60, 320},
+        {"/SHiP/upstream_tagger/ext_right", 20.0, 60, 320},
+    });
+
+    Materials materials;
+    UpstreamTaggerFactory factory(materials);
+    const GeoIntrusivePtr<GeoVPhysVol> ubt{factory.build()};
+    REQUIRE(ubt);
+    REQUIRE(ubt->getNChildVols() == kExpected.size());
+
+    constexpr double kTol = 1e-9;  // mm
+    std::set<const GeoVPhysVol*> tileVolumes;
+    for (unsigned int r = 0; r < ubt->getNChildVols(); ++r) {
+        const auto& expected = kExpected.at(r);
+        INFO("region " << expected.name);
+        CHECK(ubt->getNameOfChildVol(r) == expected.name);
+        CHECK(ubt->getIdOfChildVol(r).value_or(-1) == static_cast<int>(r));
+        const PVConstLink env = ubt->getChildVol(r);
+        REQUIRE(env->getNChildVols() == expected.nX * expected.nY);
+        const auto* tileBox =
+            dynamic_cast<const GeoBox*>(env->getChildVol(0)->getLogVol()->getShape());
+        REQUIRE(tileBox != nullptr);
+        CHECK(2.0 * tileBox->getXHalfLength() == expected.pitch);
+        CHECK(2.0 * tileBox->getYHalfLength() == expected.pitch);
+        tileVolumes.insert(env->getChildVol(0).get());
+
+        const unsigned nX = expected.nX;
+        const unsigned nY = expected.nY;
+        const double pitch = expected.pitch;
+        const double x0 = -0.5 * (nX - 1) * pitch;
+        const double y0 = -0.5 * (nY - 1) * pitch;
+        // A cursor walks the children once; getXToChildVol(k) would rescan
+        // them for every k.
+        unsigned int k = 0;
+        for (GeoVolumeCursor tile(env); !tile.atEnd(); tile.next(), ++k) {
+            const unsigned ix = k / nY;
+            const unsigned iy = k % nY;
+            const GeoTrf::Vector3D t = tile.getTransform().translation();
+            const int id = tile.getId().value_or(-1);
+            if (std::abs(t.x() - (x0 + (ix * pitch))) > kTol ||
+                std::abs(t.y() - (y0 + (iy * pitch))) > kTol || std::abs(t.z()) > kTol ||
+                id != UpstreamTaggerFactory::tileCopyNumber(static_cast<int>(r),
+                                                            static_cast<int>(k)) ||
+                UpstreamTaggerFactory::regionOfTileCopyNumber(id) != static_cast<int>(r) ||
+                UpstreamTaggerFactory::tileOfTileCopyNumber(id) != static_cast<int>(k)) {
+                FAIL(env->getLogVol()->getName() << " tile " << k << " at (" << t.x() << ", "
+                                                 << t.y() << ", " << t.z() << "), id " << id);
+            }
+        }
+        CHECK(k == nX * nY);
+    }
+    // One tile volume per granularity, shared by all regions of it.
+    CHECK(tileVolumes.size() == 2);
 }

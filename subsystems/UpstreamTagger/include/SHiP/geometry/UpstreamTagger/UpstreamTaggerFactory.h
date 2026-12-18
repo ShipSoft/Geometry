@@ -42,10 +42,12 @@ class Materials;
  * thick, coarse tiles 10 mm; both are centred on the same Z plane.
  *
  * The whole assembly is returned as a single GeoFullPhysVol container (air),
- * so the tagger keeps a sensitive tree-top. Individual tiles are GeoPhysVol
- * with hierarchical "/SHiP/upstream_tagger/..." names, mirroring the
- * calorimeter bar layers; sensitive-detector assignment is performed
- * downstream by name pattern.
+ * so the tagger keeps a sensitive tree-top. Each region's tiles are one
+ * GeoSerialTransformer (expanded into per-tile placements in Geant4) named
+ * "/SHiP/upstream_tagger/<region>/tile"; a tile is identified by its region
+ * and copy number ix · nY + iy. Downstream sensitive-detector assignment by
+ * name can match the tile logical volumes, "/SHiP/upstream_tagger/fine_tile"
+ * and "/SHiP/upstream_tagger/coarse_tile".
  *
  * The container envelope (half 2200 × 3200 × 80 mm) has the same dimensions
  * as the previous monolithic slab, so the subsystem-envelope consistency
@@ -97,6 +99,23 @@ class UpstreamTaggerFactory {
         20.0 * units::mm;  ///< fine tile full transverse size = pitch
     static constexpr auto s_coarseFace =
         40.0 * units::mm;  ///< coarse tile full transverse size = pitch
+
+    // ── Tile copy numbers ───────────────────────────────────────────────
+    /// A tile's copy number is `region * s_tileCopyNumberStride + k`: region
+    /// is its region's index (0-6, also the region envelope's copy number)
+    /// and k = ix · nY + iy its place in the region's grid. It is unique
+    /// across the tagger, so the tile's copy number alone identifies a hit.
+    static constexpr int s_tileCopyNumberStride = 100000;
+
+    static constexpr int tileCopyNumber(int region, int tile) {
+        return (region * s_tileCopyNumberStride) + tile;
+    }
+    static constexpr int regionOfTileCopyNumber(int copyNumber) {
+        return copyNumber / s_tileCopyNumberStride;
+    }
+    static constexpr int tileOfTileCopyNumber(int copyNumber) {
+        return copyNumber % s_tileCopyNumberStride;
+    }
 
    private:
     Materials& m_materials;

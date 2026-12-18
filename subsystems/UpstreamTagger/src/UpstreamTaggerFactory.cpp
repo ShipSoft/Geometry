@@ -14,8 +14,13 @@
 #include <GeoModelKernel/GeoLogVol.h>
 #include <GeoModelKernel/GeoNameTag.h>
 #include <GeoModelKernel/GeoPhysVol.h>
+#include <GeoModelKernel/GeoSerialIdentifier.h>
+#include <GeoModelKernel/GeoSerialTransformer.h>
 #include <GeoModelKernel/GeoTransform.h>
+#include <GeoModelKernel/GeoXF.h>
 
+#include <GeoGenericFunctions/Mod.h>
+#include <GeoGenericFunctions/Variable.h>
 #include <array>
 #include <cstddef>
 #include <string>
@@ -157,6 +162,13 @@ static_assert(
         return n;
     }() == 47000,
     "tile count changed: update the class documentation and test_upstreamtagger");
+static_assert(checks::firstFailure(kRegions,
+                                   [](const Region& r) {
+                                       return tileCount(r.halfX, r.pitch()) *
+                                                  tileCount(r.halfY, r.pitch()) <
+                                              UpstreamTaggerFactory::s_tileCopyNumberStride;
+                                   }) == checks::npos,
+              "a UBT region has more tiles than s_tileCopyNumberStride");
 
 // Create an air region envelope, place it in @p container at (xc, yc, zc),
 // and return it so its tile grid can be added. All inputs in GeoModel units.
@@ -173,30 +185,37 @@ GeoPhysVol* makeRegionEnvelope(GeoVPhysVol* container, const GeoMaterial* air,
     return phys;
 }
 
-// Fill @p env with a regular grid of identical tiles sharing @p tileLog,
-// centred on the region. The regions are whole numbers of tiles wide
+// Fill @p env with a regular grid of @p tile, the tile volume shared by every
+// region of its granularity, centred on the region. The regions are whole numbers of tiles wide
 // (asserted above), so the grid fills the region exactly.
-void placeTileGrid(GeoVPhysVol* env, const GeoLogVol* tileLog, const Region& region) {
+//
+// The whole grid is one GeoSerialTransformer, so the GeoModel tree and the
+// geometry database hold one node per region instead of one per tile. The
+// conversion to Geant4 expands it into the same per-tile placements as
+// before. Copy k is tile (ix, iy) = (k / nY, k mod nY), and
+// GeoSerialIdentifier numbers it tileCopyNumber(regionId, k), with
+// k = ix·nY + iy.
+void placeTileGrid(GeoVPhysVol* env, GeoPhysVol* tile, const Region& region, int regionId) {
     const int nX = tileCount(region.halfX, region.pitch());
     const int nY = tileCount(region.halfY, region.pitch());
     const double pitch = gm(region.pitch());
-    const std::string regionName = region.name;
 
     const double x0 = -0.5 * (nX - 1) * pitch;
     const double y0 = -0.5 * (nY - 1) * pitch;
 
-    int tileId = 0;
-    for (int ix = 0; ix < nX; ++ix) {
-        for (int iy = 0; iy < nY; ++iy) {
-            const std::string tileName =
-                regionName + "/tile_" + std::to_string(ix) + "_" + std::to_string(iy);
-            env->add(new GeoNameTag(tileName));
-            env->add(new GeoIdentifierTag(tileId++));
-            env->add(
-                new GeoTransform(GeoTrf::Translate3D(x0 + (ix * pitch), y0 + (iy * pitch), 0.0)));
-            env->add(new GeoPhysVol(tileLog));
-        }
-    }
+    // Doubles through GeoGenfun, as in the neutrino detector's fibre planes:
+    // Pow(unit step, f) is a translation by f GeoModel units.
+    const GeoGenfun::Variable k;
+    GeoGenfun::GENFUNCTION iy = GeoGenfun::Mod(nY)(k);
+    GeoGenfun::GENFUNCTION ix = (k - iy) / nY;
+    GeoGenfun::GENFUNCTION x = x0 + pitch * ix;
+    GeoGenfun::GENFUNCTION y = y0 + pitch * iy;
+    const GeoXF::TRANSFUNCTION tileXF = GeoXF::Pow(GeoTrf::Translate3D(1.0, 0.0, 0.0), x) *
+                                        GeoXF::Pow(GeoTrf::Translate3D(0.0, 1.0, 0.0), y);
+
+    env->add(new GeoNameTag(std::string(region.name) + "/tile"));
+    env->add(new GeoSerialIdentifier(UpstreamTaggerFactory::tileCopyNumber(regionId, 0)));
+    env->add(new GeoSerialTransformer(tile, &tileXF, nX * nY));
 }
 
 }  // namespace
@@ -222,23 +241,24 @@ GeoVPhysVol* UpstreamTaggerFactory::build() {
     const double fineHalfZ = 0.5 * gm(s_fineThickness);
     const double coarseHalfZ = 0.5 * gm(s_coarseThickness);
 
-    // One reusable GeoLogVol per granularity, shared across all regions
-    // (the GeoModel idiom used by the calorimeter bar layers).
-    auto const* fineTileLog = new GeoLogVol(
+    // One tile volume per granularity, shared by all regions of it (as the
+    // calorimeter shares its layers).
+    auto* fineTile = new GeoPhysVol(new GeoLogVol(
         "/SHiP/upstream_tagger/fine_tile",
-        new GeoBox(0.5 * gm(s_fineFace), 0.5 * gm(s_fineFace), fineHalfZ), polystyrene);
-    auto const* coarseTileLog = new GeoLogVol(
+        new GeoBox(0.5 * gm(s_fineFace), 0.5 * gm(s_fineFace), fineHalfZ), polystyrene));
+    auto* coarseTile = new GeoPhysVol(new GeoLogVol(
         "/SHiP/upstream_tagger/coarse_tile",
-        new GeoBox(0.5 * gm(s_coarseFace), 0.5 * gm(s_coarseFace), coarseHalfZ), polystyrene);
+        new GeoBox(0.5 * gm(s_coarseFace), 0.5 * gm(s_coarseFace), coarseHalfZ), polystyrene));
 
     int regionId = 0;
     for (const auto& r : kRegions) {
         const double halfX = gm(r.halfX);
         const double halfY = gm(r.halfY);
         const double envHalfZ = (r.fine ? fineHalfZ : coarseHalfZ) + gm(s_env_z_margin);
-        auto* env = makeRegionEnvelope(containerPhys, air, r.name, regionId++, halfX, halfY,
-                                       envHalfZ, gm(r.ctrX), gm(r.ctrY), 0.0);
-        placeTileGrid(env, r.fine ? fineTileLog : coarseTileLog, r);
+        auto* env = makeRegionEnvelope(containerPhys, air, r.name, regionId, halfX, halfY, envHalfZ,
+                                       gm(r.ctrX), gm(r.ctrY), 0.0);
+        placeTileGrid(env, r.fine ? fineTile : coarseTile, r, regionId);
+        ++regionId;
     }
 
     return containerPhys;
