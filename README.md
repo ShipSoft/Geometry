@@ -57,6 +57,7 @@ milestone lands.)
 | [UpstreamTagger](subsystems/UpstreamTagger/README.md) | Simulation-ready | Segmented 4.4 × 6.4 m tile plane, 47000 polystyrene tiles (fine 20 mm + coarse 40 mm) |
 | [Trackers](subsystems/Trackers/README.md) | Complete | 4 stations, 4 stereo views each, 9600 straw tubes |
 | [Calorimeter](subsystems/Calorimeter/README.md) | Simulation-ready | ECAL + HCAL sampling layers (Pb/PVT/HPL + Fe/PVT) |
+| [CalorimeterLhcb](subsystems/CalorimeterLhcb/README.md) | Implemented | Alternative to Calorimeter: ECAL, absorbers, SPD, LHCb-type HCAL and PS |
 
 ## Building
 
@@ -94,8 +95,12 @@ python3 tests/check_clashes.py build/gmclash_report.json tests/known_clashes.jso
 ### Build Geometry
 
 ```bash
-# Build the complete SHiP geometry
+# Build the complete SHiP geometry, in its default configuration
 ./build/apps/build_geometry [-o output_file.db]
+
+# Build another configuration, and list them
+./build/apps/build_geometry --config <name> [-o output_file.db]
+./build/apps/build_geometry --list-configs
 
 # Assemble a selection of subsystems into the world
 ./build/apps/build_geometry <Name> <Name> ... [-o output_file.db]
@@ -114,13 +119,55 @@ pixi exec -s geomodel-visualization gmex output_file.db
 `pixi run visualisation` renders the standard figures without a display; see
 [visualisation/README.md](visualisation/README.md).
 
-With no subsystem named, the complete detector is built. Naming subsystems (as
-spelled by `--list`, e.g. `Calorimeter`) assembles those into the world at their
-declared placements. `--standalone` instead builds exactly one named subsystem
+With no subsystem named, a complete detector is built: the default
+[configuration](#configurations), or the one given with `--config`. Naming
+subsystems (as spelled by `--list`, e.g. `Calorimeter`) assembles those into
+the world at their declared placements. Two versions of one detector, such as
+`Calorimeter` and `CalorimeterLhcb`, cannot be selected together: no
+configuration has both. `--standalone` instead builds exactly one named subsystem
 by itself, in its own local frame at the origin, with no world around it.
 
 The output file is set with `-o`; the default is `ship_geometry.db` for the full
 build, `ship_selection.db` for a selection, and `<Name>.db` with `--standalone`.
+
+### Configurations
+
+One commit can hold several versions of a detector, each a subsystem of its
+own. A configuration names the subsystems that make up one complete detector.
+They are listed in `include/SHiP/geometry/Configurations.h`, so the commit hash
+and the configuration name together identify a geometry.
+
+| Configuration | Contents |
+|---------------|----------|
+| `hcal-ship-v1` (default) | SplitCal ECAL with the SHiP iron/PVT HCAL (`Calorimeter`) |
+| `hcal-lhcb-v1` | SplitCal ECAL, absorbers, SPD, LHCb-type HCAL and PS (`CalorimeterLhcb`) |
+
+A name keeps its meaning: a new version of a detector gets a new name, and the
+name of a deleted configuration goes into `kRetiredConfigurations` so that it is
+not used again. A new subsystem has to be added to at least one configuration,
+or `test_registry` fails.
+
+#### Which geometry is in a file?
+
+`build_geometry` records it in the table `SHiPGeometryIdentity` of every
+database it writes, and `validate_geometry` prints it:
+
+```bash
+sqlite3 ship_geometry.db "SELECT value FROM SHiPGeometryIdentity WHERE key = 'id'"
+# 6fcbc802d738/hcal-ship-v1
+```
+
+The other keys are `commit` (the full hash), `modified`, `configuration`,
+`subsystems` and `version`. Quote commits that are on `main`: rebasing a pull
+request changes its hashes. Two kinds of file should not be used for production,
+because the id does not say what is in them:
+
+- `<commit>-modified/…` was built with uncommitted changes or untracked files;
+- `…/custom` holds a selection of subsystems rather than a configuration.
+
+A build from a source tarball, such as the conda package, takes the commit from
+`.git_archival.txt`, which `git archive` fills in. It cannot tell whether the
+files were changed afterwards, so `modified` is `unknown` there.
 
 ### Installing
 
@@ -173,8 +220,9 @@ REGISTER_SUBSYSTEM(FooFactory)
 
 The assembler names no subsystem. `assembleGeometry()`, also reachable via
 `DetectorBuilder::build()`, iterates the registry, builds the world (the subsystem whose descriptor sets `isWorld`, i.e. the Cavern), and
-places every other registered subsystem at its declared position, ordered by
-`(z, id)`. A single subsystem can be built on its own, in its local frame,
+places the subsystems of the default configuration at their declared positions,
+ordered by `(z, id)`. `assembleConfiguration("...")` does the same for another
+configuration. A single subsystem can be built on its own, in its local frame,
 with `buildSubsystem("Foo")`. The descriptor type lives in
 `include/SHiP/geometry/SubsystemDescriptor.h`, and the registry and macro in
 `include/SHiP/geometry/SubsystemRegistry.h`.
@@ -214,7 +262,9 @@ To add a new material, edit `src/Materials.cpp`:
    `<Name>Factory_linkAnchor()` that `REGISTER_SUBSYSTEM` defines, so the
    linker keeps the library and its registration. The factory therefore has to
    be called `<Name>Factory`; otherwise `ship_geometry` fails to link.
-5. **Docs**: update the subsystem `README.md` with geometry tree, materials,
+5. **Configuration**: add `<Name>` to a configuration in
+   `include/SHiP/geometry/Configurations.h`, and its container to `Layout.h`
+6. **Docs**: update the subsystem `README.md` with geometry tree, materials,
    and status
 
 ## Structure
@@ -232,6 +282,7 @@ geometry/
 │   ├── DecayVolume/
 │   ├── Trackers/
 │   ├── Calorimeter/
+│   ├── CalorimeterLhcb/
 │   ├── UpstreamTagger/
 │   └── TimingDetector/
 ├── apps/                    # build_geometry, validate_geometry

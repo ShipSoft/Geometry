@@ -47,6 +47,33 @@ add_test(
 )
 set_tests_properties(BuildAndReadBack PROPERTIES FIXTURES_SETUP geometry_db)
 
+# The database says which configuration it holds.
+add_test(
+    NAME GeometryIdentityRecorded
+    COMMAND validate_geometry ship_test_readback.db
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+)
+set_tests_properties(
+    GeometryIdentityRecorded
+    PROPERTIES
+        FIXTURES_REQUIRED geometry_db
+        PASS_REGULAR_EXPRESSION "configuration: hcal-ship-v1"
+)
+
+# The same for the configuration that is not the default.
+add_test(
+    NAME BuildAndReadBackHcalLhcb
+    COMMAND
+        bash -c
+        "$<TARGET_FILE:build_geometry> --config hcal-lhcb-v1 -o ship_test_hcal_lhcb.db &&
+    $<TARGET_FILE:validate_geometry> ship_test_hcal_lhcb.db"
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+)
+set_tests_properties(
+    BuildAndReadBackHcalLhcb
+    PROPERTIES PASS_REGULAR_EXPRESSION "configuration: hcal-lhcb-v1"
+)
+
 # Overlap check: run gmclash (Geant4 CheckOverlaps) on the geometry that
 # BuildAndReadBack wrote, and compare its report with known_clashes.json. With
 # 100 random points per volume this takes a few minutes; skip it with
@@ -76,6 +103,24 @@ elseif(GMCLASH_EXECUTABLE AND Python3_Interpreter_FOUND)
     set_tests_properties(
         OverlapCheck
         PROPERTIES FIXTURES_REQUIRED geometry_db LABELS overlap TIMEOUT 1800
+    )
+    # hcal-lhcb-v1 differs from the geometry above only in its calorimeter, so
+    # that is checked on its own. Layout.h checks its container against the
+    # other subsystems.
+    add_test(
+        NAME OverlapCheckCalorimeterLhcb
+        COMMAND
+            bash -c
+            "rm -f gmclash_calorimeter_lhcb.json &&
+    \"$<TARGET_FILE:build_geometry>\" --standalone CalorimeterLhcb -o calorimeter_lhcb.db &&
+    \"${GMCLASH_EXECUTABLE}\" -g calorimeter_lhcb.db -n 100 -o gmclash_calorimeter_lhcb.json > gmclash_calorimeter_lhcb.log 2>&1 ||
+    { tail -n 50 gmclash_calorimeter_lhcb.log; exit 1; }
+    \"${Python3_EXECUTABLE}\" \"${CMAKE_CURRENT_SOURCE_DIR}/check_clashes.py\" gmclash_calorimeter_lhcb.json \"${CMAKE_CURRENT_SOURCE_DIR}/known_clashes_calorimeter_lhcb.json\""
+        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+    )
+    set_tests_properties(
+        OverlapCheckCalorimeterLhcb
+        PROPERTIES LABELS overlap TIMEOUT 1800
     )
 else()
     message(WARNING "gmclash or Python 3 not found: no OverlapCheck test")

@@ -1,35 +1,62 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 // Copyright (C) CERN for the benefit of the SHiP Collaboration
 
-#include "SHiP/geometry/DetectorBuilder.h"
+#include "SHiP/geometry/Configurations.h"
 #include "SHiP/geometry/Layout.h"
 #include "SHiP/geometry/StaticChecks.h"
+#include "SHiP/geometry/SubsystemRegistry.h"
 #include "SHiP/geometry/Units.h"
 
 #include <GeoModelKernel/GeoBox.h>
 #include <GeoModelKernel/GeoDefinitions.h>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
 #include <GeoModelKernel/GeoPhysVol.h>
 #include <GeoModelKernel/GeoShape.h>
 #include <GeoModelKernel/GeoShapeSubtraction.h>
 #include <GeoModelKernel/GeoTube.h>
 #include <GeoModelKernel/GeoVPhysVol.h>
+#include <GeoModelKernel/GeoVolumeCursor.h>
 
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
-using SHiP::geometry::DetectorBuilder;
+using SHiP::geometry::assembleConfiguration;
+using SHiP::geometry::kConfigurations;
 namespace layout = SHiP::geometry::layout;
 namespace units = SHiP::geometry::units;
 using units::gm;
 
 namespace {
+
+// The slots Layout.h checks for each configuration of Configurations.h, so that
+// the tests below can compare what is built with what was checked.
+struct ConfigurationSlots {
+    std::string_view name;
+    std::span<const layout::Slot> slots;
+};
+constexpr std::array kConfigurationSlots{
+    ConfigurationSlots{.name = "hcal-ship-v1", .slots = layout::kSlots},
+    ConfigurationSlots{.name = "hcal-lhcb-v1", .slots = layout::kSlotsHcalLhcb},
+};
+
+// The slots of a configuration, empty if the table above does not list it.
+std::span<const layout::Slot> slotsOf(std::string_view configuration) {
+    for (const auto& entry : kConfigurationSlots) {
+        if (entry.name == configuration) {
+            return entry.slots;
+        }
+    }
+    return {};
+}
 
 // Names of the world's subsystem children (the Cavern rock is skipped).
 std::vector<std::string> collectSubsystems(const GeoPhysVol* world) {
@@ -62,91 +89,124 @@ std::optional<FoundChild> findChild(const GeoPhysVol* parent, std::string_view n
 // reflection): the linear part of getXToChildVol must have positive
 // determinant. Guards against left-handed frames like the one fixed in PR #70
 // (SBTStructureBuilder), which Geant4 rejects as improper rotations.
-void checkRightHanded(const GeoVPhysVol* vol, const std::string& path = "") {
-    for (unsigned int i = 0; i < vol->getNChildVols(); ++i) {
-        const GeoVPhysVol* child = &*vol->getChildVol(i);
-        const double det = vol->getXToChildVol(i).linear().determinant();
+//
+// A volume places its children the same way wherever it is placed itself, so
+// each volume is checked once: the calorimeter of hcal-lhcb-v1 alone has about
+// 260,000 placements of far fewer distinct volumes. The children are walked
+// with a cursor, as getXToChildVol(i) walks the children up to i on each call.
+void checkRightHanded(const GeoVPhysVol* vol, const std::string& path,
+                      std::unordered_set<const GeoVPhysVol*>& checked) {
+    checked.insert(vol);
+    unsigned int i = 0;
+    for (GeoVolumeCursor cursor(vol); !cursor.atEnd(); cursor.next(), ++i) {
+        const PVConstLink childLink = cursor.getVolume();
+        const GeoVPhysVol* child = &*childLink;
+        const double det = cursor.getTransform().linear().determinant();
+        const bool rightHanded = det > 0.0;
+        const bool unchecked = !checked.contains(child);
+        if (rightHanded && !unchecked) {
+            continue;
+        }
         const std::string childPath =
             path + "/[" + std::to_string(i) + "]" + child->getLogVol()->getName();
-        INFO("Placement " << childPath << " has determinant " << det);
-        CHECK(det > 0.0);
-        checkRightHanded(child, childPath);
+        if (!rightHanded) {
+            FAIL_CHECK("Placement " << childPath << " has determinant " << det);
+        }
+        if (unchecked) {
+            checkRightHanded(child, childPath, checked);
+        }
     }
 }
 
 }  // namespace
 
-TEST_CASE("ConsistencyTest.AllRotationsRightHanded", "[consistency]") {
-    DetectorBuilder builder;
-    GeoPhysVol* world = builder.build();
-    REQUIRE(world != nullptr);
+TEST_CASE("ConsistencyTest.EveryConfigurationHasSlots", "[consistency]") {
+    CHECK(kConfigurationSlots.size() == kConfigurations.size());
+    for (const auto& configuration : kConfigurations) {
+        INFO("Configuration " << configuration.name);
+        CHECK(!slotsOf(configuration.name).empty());
+    }
+}
 
-    checkRightHanded(world, world->getLogVol()->getName());
+TEST_CASE("ConsistencyTest.AllRotationsRightHanded", "[consistency]") {
+    for (const auto& configuration : kConfigurations) {
+        INFO("Configuration " << configuration.name);
+        const GeoIntrusivePtr<GeoPhysVol> world{assembleConfiguration(configuration.name)};
+        REQUIRE(world != nullptr);
+
+        std::unordered_set<const GeoVPhysVol*> checked;
+        checkRightHanded(world, world->getLogVol()->getName(), checked);
+    }
 }
 
 TEST_CASE("ConsistencyTest.ExpectedSubsystemCount", "[consistency]") {
-    DetectorBuilder builder;
-    GeoPhysVol* world = builder.build();
-    REQUIRE(world != nullptr);
+    for (const auto& configuration : kConfigurations) {
+        INFO("Configuration " << configuration.name);
+        const GeoIntrusivePtr<GeoPhysVol> world{assembleConfiguration(configuration.name)};
+        REQUIRE(world != nullptr);
 
-    const auto subsystems = collectSubsystems(world);
-    CHECK(subsystems.size() == layout::kSlots.size());  // NOLINT(readability/check)
+        const auto subsystems = collectSubsystems(world);
+        const auto expected = slotsOf(configuration.name).size();
+        CHECK(subsystems.size() == expected);  // NOLINT(readability/check)
+    }
 }
 
 // Ordering, overlaps and envelope fits are static_asserts in Layout.h; this
 // checks that the builder actually places each container at its slot with the
 // extents the layout assumed.
 TEST_CASE("ConsistencyTest.SubsystemsPlacedAsInLayout", "[consistency]") {
-    DetectorBuilder builder;
-    GeoPhysVol* world = builder.build();
-    REQUIRE(world != nullptr);
+    for (const auto& configuration : kConfigurations) {
+        INFO("Configuration " << configuration.name);
+        const GeoIntrusivePtr<GeoPhysVol> world{assembleConfiguration(configuration.name)};
+        REQUIRE(world != nullptr);
 
-    for (const auto& slot : layout::kSlots) {
-        INFO("Subsystem " << slot.path);
-        const auto child = findChild(world, slot.path);
-        if (!child) {
-            FAIL("not placed in the world");
-            continue;
-        }
-        const auto& placed = *child;
-        const GeoTrf::Vector3D t = world->getXToChildVol(placed.index).translation();
-        CHECK(t.x() == gm(slot.x));
-        CHECK(t.y() == gm(slot.y));
-        CHECK(t.z() == gm(slot.z));
-
-        // Every container is a box except the SND's, a stepped union of
-        // boxes whose bounding box is its slot, and the muon shield's, a box
-        // with the SND's sections cut out of it.
-        const GeoShape* shape = placed.vol->getLogVol()->getShape();
-        if (slot.path == layout::kMuonShield.path) {
-            std::size_t nCuts = 0;
-            while (const auto* cut = dynamic_cast<const GeoShapeSubtraction*>(shape)) {
-                shape = cut->getOpA();
-                ++nCuts;
+        for (const auto& slot : slotsOf(configuration.name)) {
+            INFO("Subsystem " << slot.path);
+            const auto child = findChild(world, slot.path);
+            if (!child) {
+                FAIL("not placed in the world");
+                continue;
             }
-            CHECK(nCuts == SHiP::geometry::MuonShieldFactory::k_sndCavity.size());
+            const auto& placed = *child;
+            const GeoTrf::Vector3D t = world->getXToChildVol(placed.index).translation();
+            CHECK(t.x() == gm(slot.x));
+            CHECK(t.y() == gm(slot.y));
+            CHECK(t.z() == gm(slot.z));
+
+            // Every container is a box except the SND's, a stepped union of
+            // boxes whose bounding box is its slot, and the muon shield's, a box
+            // with the SND's sections cut out of it.
+            const GeoShape* shape = placed.vol->getLogVol()->getShape();
+            if (slot.path == layout::kMuonShield.path) {
+                std::size_t nCuts = 0;
+                while (const auto* cut = dynamic_cast<const GeoShapeSubtraction*>(shape)) {
+                    shape = cut->getOpA();
+                    ++nCuts;
+                }
+                CHECK(nCuts == SHiP::geometry::MuonShieldFactory::k_sndCavity.size());
+            }
+            if (slot.path == layout::kNeutrinoDetector.path) {
+                double xmin = 0;
+                double ymin = 0;
+                double zmin = 0;
+                double xmax = 0;
+                double ymax = 0;
+                double zmax = 0;
+                shape->extent(xmin, ymin, zmin, xmax, ymax, zmax);
+                CHECK(xmin == -gm(slot.halfX));
+                CHECK(xmax == gm(slot.halfX));
+                CHECK(ymin == -gm(slot.halfY));
+                CHECK(ymax == gm(slot.halfY));
+                CHECK(zmin == -gm(slot.halfZ));
+                CHECK(zmax == gm(slot.halfZ));
+                continue;
+            }
+            const auto* box = dynamic_cast<const GeoBox*>(shape);
+            REQUIRE(box != nullptr);
+            CHECK(box->getXHalfLength() == gm(slot.halfX));
+            CHECK(box->getYHalfLength() == gm(slot.halfY));
+            CHECK(box->getZHalfLength() == gm(slot.halfZ));
         }
-        if (slot.path == layout::kNeutrinoDetector.path) {
-            double xmin = 0;
-            double ymin = 0;
-            double zmin = 0;
-            double xmax = 0;
-            double ymax = 0;
-            double zmax = 0;
-            shape->extent(xmin, ymin, zmin, xmax, ymax, zmax);
-            CHECK(xmin == -gm(slot.halfX));
-            CHECK(xmax == gm(slot.halfX));
-            CHECK(ymin == -gm(slot.halfY));
-            CHECK(ymax == gm(slot.halfY));
-            CHECK(zmin == -gm(slot.halfZ));
-            CHECK(zmax == gm(slot.halfZ));
-            continue;
-        }
-        const auto* box = dynamic_cast<const GeoBox*>(shape);
-        REQUIRE(box != nullptr);
-        CHECK(box->getXHalfLength() == gm(slot.halfX));
-        CHECK(box->getYHalfLength() == gm(slot.halfY));
-        CHECK(box->getZHalfLength() == gm(slot.halfZ));
     }
 }
 

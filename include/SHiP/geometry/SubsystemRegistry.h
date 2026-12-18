@@ -13,6 +13,7 @@
 #include <map>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -102,13 +103,28 @@ class UnknownSubsystem : public std::runtime_error {
  * descriptor declares, in a deterministic order sorted by (z, id) so the result
  * does not depend on registration order.
  *
- * @param only Subsystem names to place; an empty selection places all of them.
+ * @param only Subsystem names to place; an empty selection places the default
+ *             configuration (Configurations.h), not everything registered:
+ *             the registry can hold alternative versions of one detector.
  * @return The world physical volume, owning the placed subsystems.
  * @throws UnknownSubsystem if a name is not registered.
+ * @throws std::invalid_argument if two of the subsystems exclude each other, see
+ *         areAlternatives() in Configurations.h.
  * @throws std::runtime_error if no world is registered, if more than one is,
  *         or if a factory builds nothing. The world built so far is freed.
  */
 GeoPhysVol* assembleGeometry(const std::vector<std::string>& only = {});
+
+/**
+ * @brief Assemble one of the named configurations of Configurations.h.
+ *
+ * @param name The configuration name, e.g. "hcal-ship-v1".
+ * @return The world physical volume, owning the placed subsystems.
+ * @throws std::invalid_argument if there is no such configuration.
+ * @throws UnknownSubsystem if it lists a subsystem that is not registered.
+ * @throws std::runtime_error as assembleGeometry().
+ */
+GeoPhysVol* assembleConfiguration(std::string_view name);
 
 /**
  * @brief Build a single subsystem on its own, in its local frame.

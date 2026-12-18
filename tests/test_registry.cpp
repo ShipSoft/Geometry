@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 // Copyright (C) CERN for the benefit of the SHiP Collaboration
 
+#include "SHiP/geometry/Configurations.h"
 #include "SHiP/geometry/Materials.h"
 #include "SHiP/geometry/SubsystemRegistry.h"
 
@@ -19,8 +20,10 @@
 #include <string>
 #include <vector>
 
+using SHiP::geometry::assembleConfiguration;
 using SHiP::geometry::assembleGeometry;
 using SHiP::geometry::buildSubsystem;
+using SHiP::geometry::kConfigurations;
 using SHiP::geometry::registry;
 using SHiP::geometry::subsystemNames;
 
@@ -85,7 +88,7 @@ unsigned int worldOwnChildCount() {
     return count;
 }
 
-// The complete detector, assembled once and shared by the tests that only
+// The default configuration, assembled once and shared by the tests that only
 // read it: building it takes most of this test's run time.
 const GeoPhysVol* fullAssembly() {
     static const GeoIntrusivePtr<GeoPhysVol> world{assembleGeometry()};
@@ -196,6 +199,12 @@ TEST_CASE("RegistryTest.AssembleGeometryRejectsUnknownNames", "[registry]") {
     CHECK_THROWS_AS(assembleGeometry({"NoSuchSubsystem"}), SHiP::geometry::UnknownSubsystem);
 }
 
+TEST_CASE("RegistryTest.AssembleGeometryRejectsAlternatives", "[registry]") {
+    // Both are registered, but they stand in the same place.
+    CHECK_THROWS_AS(assembleGeometry({"Calorimeter", "Magnet", "CalorimeterLhcb"}),
+                    std::invalid_argument);
+}
+
 TEST_CASE("RegistryTest.UnknownSubsystemCarriesTheName", "[registry]") {
     try {
         (void)buildSubsystem("NoSuchSubsystem");
@@ -219,16 +228,53 @@ TEST_CASE("RegistryTest.AssembleGeometryPlacesOnlyTheSelection", "[registry]") {
     CHECK(world->getNChildVols() == baseline + 1);
 }
 
-TEST_CASE("RegistryTest.EmptySelectionPlacesEveryNonWorldSubsystem", "[registry]") {
+TEST_CASE("RegistryTest.EmptySelectionPlacesTheDefaultConfiguration", "[registry]") {
     const unsigned int baseline = worldOwnChildCount();
 
     const GeoPhysVol* world = fullAssembly();
     REQUIRE(world != nullptr);
 
-    const auto expected = baseline + static_cast<unsigned int>(registry().size() - 1);
-    INFO("Registry holds " << registry().size() << " subsystems including the world, which owns "
-                           << baseline << " child(ren) of its own");
+    const auto nSubsystems = SHiP::geometry::kDefaultConfiguration.subsystems.size();
+    const auto expected = baseline + static_cast<unsigned int>(nSubsystems);
+    INFO("The default configuration lists " << nSubsystems << " subsystems, and the world owns "
+                                            << baseline << " child(ren) of its own");
     CHECK(world->getNChildVols() == expected);
+}
+
+TEST_CASE("RegistryTest.ConfigurationsListRegisteredSubsystemsOnce", "[registry]") {
+    for (const auto& configuration : kConfigurations) {
+        std::set<std::string> listed;
+        for (const auto& subsystem : configuration.subsystems) {
+            const std::string name{subsystem};
+            INFO("Configuration " << std::string(configuration.name) << ", subsystem " << name);
+            const auto it = registry().find(name);
+            REQUIRE(it != registry().end());
+            CHECK_FALSE(it->second.desc.isWorld);
+            CHECK(listed.insert(name).second);
+        }
+    }
+}
+
+TEST_CASE("RegistryTest.EverySubsystemIsInAConfiguration", "[registry]") {
+    // The default build no longer places everything registered, so a new
+    // subsystem that nobody adds to a configuration would go unnoticed.
+    std::set<std::string> listed;
+    for (const auto& configuration : kConfigurations) {
+        for (const auto& subsystem : configuration.subsystems) {
+            listed.emplace(subsystem);
+        }
+    }
+    for (const auto& [name, info] : registry()) {
+        if (info.desc.isWorld) {
+            continue;
+        }
+        INFO("Subsystem " << name);
+        CHECK(listed.contains(name));
+    }
+}
+
+TEST_CASE("RegistryTest.AssembleConfigurationRejectsUnknownNames", "[registry]") {
+    CHECK_THROWS_AS(assembleConfiguration("no-such-configuration"), std::invalid_argument);
 }
 
 TEST_CASE("RegistryTest.EqualZIsOrderedById", "[registry]") {
