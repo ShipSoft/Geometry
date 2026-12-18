@@ -4,19 +4,18 @@
 #include "SHiP/geometry/MuonShield/MuonShieldFactory.h"
 
 #include "SHiP/geometry/Materials.h"
+#include "SHiP/geometry/Placement.h"
 #include "SHiP/geometry/StaticChecks.h"
 #include "SHiP/geometry/SubsystemRegistry.h"
 
 #include <GeoModelKernel/GeoBox.h>
 #include <GeoModelKernel/GeoDefinitions.h>
-#include <GeoModelKernel/GeoIdentifierTag.h>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
-#include <GeoModelKernel/GeoNameTag.h>
 #include <GeoModelKernel/GeoPhysVol.h>
 #include <GeoModelKernel/GeoShape.h>
 #include <GeoModelKernel/GeoShapeShift.h>
 #include <GeoModelKernel/GeoShapeSubtraction.h>
-#include <GeoModelKernel/GeoTransform.h>
 
 #include <algorithm>
 #include <cstddef>
@@ -102,7 +101,8 @@ namespace {
 /// face of the body, or a wider step of the cavity, it is extended a little
 /// past it, so the subtraction leaves no zero-thickness skin. Where the cavity
 /// ends inside the body, the cut ends exactly on the SND's face.
-const GeoShape* subtractSndCavity(const GeoShape* body, units::LengthMm zLo, units::LengthMm zHi) {
+GeoIntrusivePtr<const GeoShape> subtractSndCavity(const GeoIntrusivePtr<const GeoShape>& body,
+                                                  units::LengthMm zLo, units::LengthMm zHi) {
     using Section = MuonShieldFactory::CavitySection;
     const auto& cavity = MuonShieldFactory::k_sndCavity;
     constexpr auto eps = 1.0 * mm;
@@ -114,7 +114,7 @@ const GeoShape* subtractSndCavity(const GeoShape* body, units::LengthMm zLo, uni
         return n.halfX >= s.halfX && n.halfY >= s.halfY;
     };
     const auto zCentre = 0.5 * (zLo + zHi);
-    const GeoShape* shape = body;
+    GeoIntrusivePtr<const GeoShape> shape = body;
     for (std::size_t i = 0; i < cavity.size(); ++i) {
         const Section& section = cavity.at(i);
         if (section.zEnd <= zLo || zHi <= section.zStart) {
@@ -132,10 +132,10 @@ const GeoShape* subtractSndCavity(const GeoShape* body, units::LengthMm zLo, uni
         } else if (wider(i + 1, section)) {
             cutHi += eps;
         }
-        auto const* cut =
-            new GeoBox(gm(section.halfX), gm(section.halfY), gm(0.5 * (cutHi - cutLo)));
+        const auto cut =
+            make_intrusive<GeoBox>(gm(section.halfX), gm(section.halfY), gm(0.5 * (cutHi - cutLo)));
         GeoTrf::Translate3D const cutTrf(0.0, 0.0, gm(0.5 * (cutLo + cutHi) - zCentre));
-        shape = &shape->subtract(*cut << cutTrf);
+        shape = GeoIntrusivePtr<const GeoShape>{&shape->subtract(*cut << cutTrf)};
     }
     return shape;
 }
@@ -144,30 +144,29 @@ const GeoShape* subtractSndCavity(const GeoShape* body, units::LengthMm zLo, uni
 
 MuonShieldFactory::MuonShieldFactory(Materials& materials) : m_materials(materials) {}
 
-GeoPhysVol* MuonShieldFactory::build() {
-    const GeoMaterial* air = m_materials.requireMaterial("Air");
-    const GeoMaterial* iron = m_materials.requireMaterial("Iron");
+GeoIntrusivePtr<GeoPhysVol> MuonShieldFactory::build() {
+    const auto air = m_materials.requireMaterial("Air");
+    const auto iron = m_materials.requireMaterial("Iron");
 
     // The container has the SND's shape cut out of it, so that the SND, its
     // sibling in the world, does not overlap it (Layout.h, kCutOuts).
-    const GeoShape* area = subtractSndCavity(
-        new GeoBox(gm(s_areaHalfX), gm(s_areaHalfY), gm(s_areaHalfZ)), s_zStart, s_zEnd);
-    auto const* areaLog = new GeoLogVol("/SHiP/muon_shield", area, air);
-    auto* areaPhys = new GeoPhysVol(areaLog);
+    const auto area =
+        subtractSndCavity(make_intrusive<GeoBox>(gm(s_areaHalfX), gm(s_areaHalfY), gm(s_areaHalfZ)),
+                          s_zStart, s_zEnd);
+    const auto areaLog = make_intrusive<GeoLogVol>("/SHiP/muon_shield", area, air);
+    const auto areaPhys = make_intrusive<GeoPhysVol>(areaLog);
 
     // The hadron stopper first, then M1-M7, each with its index as identifier.
     int id = 0;
     const auto place = [&](const MagnetData& magnet) {
-        const GeoShape* shape = new GeoBox(gm(magnet.halfX), gm(magnet.halfY), gm(magnet.halfZ));
-        shape = subtractSndCavity(shape, magnet.zStart, magnet.zEnd());
+        const auto shape = subtractSndCavity(
+            make_intrusive<GeoBox>(gm(magnet.halfX), gm(magnet.halfY), gm(magnet.halfZ)),
+            magnet.zStart, magnet.zEnd());
 
         const std::string name = "/SHiP/muon_shield/" + std::string(magnet.name);
-        auto* magnetPhys = new GeoPhysVol(new GeoLogVol(name, shape, iron));
-        areaPhys->add(new GeoNameTag(name));
-        areaPhys->add(new GeoIdentifierTag(id++));
-        areaPhys->add(
-            new GeoTransform(GeoTrf::Translate3D(0.0, 0.0, gm(magnet.zCentre() - s_centreZ))));
-        areaPhys->add(magnetPhys);
+        const auto magnetLog = make_intrusive<GeoLogVol>(name, shape, iron);
+        placeChild(*areaPhys, make_intrusive<GeoPhysVol>(magnetLog), name, id++,
+                   GeoTrf::Translate3D(0.0, 0.0, gm(magnet.zCentre() - s_centreZ)));
     };
     place(k_hadronStopper);
     for (const MagnetData& magnet : k_magnets) {

@@ -6,7 +6,8 @@
 #include "SHiP/geometry/SubsystemDescriptor.h"
 #include "SHiP/geometry/Units.h"
 
-class GeoPhysVol;
+#include <GeoModelKernel/GeoIntrusivePtr.h>
+#include <GeoModelKernel/GeoPhysVol.h>
 
 namespace SHiP::geometry {
 
@@ -42,13 +43,13 @@ class CalorimeterFactory {
                 .isWorld = false};
     }
     /** Build and return the calorimeter container volume. */
-    [[nodiscard]] GeoPhysVol* build();
+    [[nodiscard]] GeoIntrusivePtr<GeoPhysVol> build();
 
    private:
     Materials& m_materials;
 
     /** Place one NX×NY tiled stack of layers inside @p container. */
-    void buildStack(GeoPhysVol* container, int moduleX, int moduleY, double offsetX,
+    void buildStack(GeoPhysVol& container, int moduleX, int moduleY, double offsetX,
                     double offsetY) const;
 };
 

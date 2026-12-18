@@ -16,7 +16,7 @@ using SHiP::geometry::Materials;
 TEST_CASE("TimingDetectorBarCount", "[timingdetector]") {
     Materials materials;
     SHiP::geometry::TimingDetectorFactory factory(materials);
-    GeoPhysVol* td = factory.build();
+    const auto td = factory.build();
     REQUIRE(td != nullptr);
     CHECK(factory.barCount() == 330);    // NOLINT(readability/check)
     CHECK(td->getNChildVols() == 330u);  // NOLINT(readability/check)

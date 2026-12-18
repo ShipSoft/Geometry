@@ -24,7 +24,7 @@ using SHiP::geometry::Materials;
 TEST_CASE("CalorimeterBuilds", "[calorimeter]") {
     Materials materials;
     CalorimeterFactory factory(materials);
-    GeoPhysVol* calo = factory.build();
+    const auto calo = factory.build();
     REQUIRE(calo != nullptr);
     const auto* box = dynamic_cast<const GeoBox*>(calo->getLogVol()->getShape());
     REQUIRE(box != nullptr);
@@ -37,7 +37,7 @@ TEST_CASE("CalorimeterBuilds", "[calorimeter]") {
 TEST_CASE("CalorimeterHasChildren", "[calorimeter]") {
     Materials materials;
     CalorimeterFactory factory(materials);
-    GeoPhysVol* calo = factory.build();
+    const auto calo = factory.build();
     REQUIRE(calo != nullptr);
     // One volume per module per non-air-gap layer, so the sequencer cannot
     // silently drop or duplicate a placement.
@@ -66,15 +66,16 @@ double fibreDistance(int s1, int i1, int s2, int i2) {
 /// The intrusive pointer releases the tree however the test exits.
 struct HplBuild {
     Materials materials;
-    const GeoMaterial* al = materials.requireMaterial("Aluminium");
-    const GeoMaterial* ps = materials.requireMaterial("Polystyrene");
-    const GeoMaterial* air = materials.requireMaterial("Air");
-    GeoIntrusivePtr<GeoPhysVol> mother{new GeoPhysVol(new GeoLogVol(
-        "mother", new GeoBox(gm(calo::kPlateXY), gm(calo::kPlateXY), gm(calo::kPlateXY)), air))};
+    GeoIntrusivePtr<const GeoMaterial> al = materials.requireMaterial("Aluminium");
+    GeoIntrusivePtr<const GeoMaterial> ps = materials.requireMaterial("Polystyrene");
+    GeoIntrusivePtr<const GeoMaterial> air = materials.requireMaterial("Air");
+    GeoIntrusivePtr<GeoPhysVol> mother = make_intrusive<GeoPhysVol>(make_intrusive<GeoLogVol>(
+        "mother",
+        make_intrusive<GeoBox>(gm(calo::kPlateXY), gm(calo::kPlateXY), gm(calo::kPlateXY)), air));
 
     void build(SHiP::geometry::units::LengthMm casingXY,
                SHiP::geometry::units::LengthMm casingZ) const {
-        SHiP::geometry::calo_fibre_hp::buildLayer(mother, al, ps, "T", 0.0 * mm, 0, casingXY,
+        SHiP::geometry::calo_fibre_hp::buildLayer(*mother, al, ps, "T", 0.0 * mm, 0, casingXY,
                                                   casingZ, calo::kFiberDiameter,
                                                   calo::kFiberCoreDiameter, true, "");
     }

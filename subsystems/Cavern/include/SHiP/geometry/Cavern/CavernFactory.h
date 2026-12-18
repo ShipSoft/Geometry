@@ -6,7 +6,8 @@
 #include "SHiP/geometry/SubsystemDescriptor.h"
 #include "SHiP/geometry/Units.h"
 
-class GeoPhysVol;
+#include <GeoModelKernel/GeoIntrusivePtr.h>
+#include <GeoModelKernel/GeoPhysVol.h>
 
 namespace SHiP::geometry {
 
@@ -32,9 +33,9 @@ class CavernFactory {
     }
     /**
      * @brief Build the Cavern geometry
-     * @return Pointer to the world physical volume
+     * @return The world physical volume
      */
-    [[nodiscard]] GeoPhysVol* build();
+    [[nodiscard]] GeoIntrusivePtr<GeoPhysVol> build();
 
     // World volume dimensions (half-sizes)
     static constexpr auto s_worldHalfX = 200.0 * units::m;
@@ -115,9 +116,6 @@ class CavernFactory {
 
    private:
     Materials& m_materials;
-
-    GeoPhysVol* m_world{nullptr};
-    GeoPhysVol* m_cavern{nullptr};
 };
 
 }  // namespace SHiP::geometry

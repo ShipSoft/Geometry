@@ -10,6 +10,7 @@
 
 #include <GeoModelKernel/GeoBox.h>
 #include <GeoModelKernel/GeoDefinitions.h>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
 #include <GeoModelKernel/GeoPhysVol.h>
 #include <GeoModelKernel/GeoShape.h>
@@ -67,7 +68,7 @@ ChildShapeCounts countByShape(const GeoVPhysVol* vol) {
 TEST_CASE("DecayVolumeStructureBoxCount", "[decayvolume]") {
     Materials materials;
     SHiP::geometry::DecayVolumeFactory factory(materials);
-    GeoPhysVol* dv = factory.build();
+    const auto dv = factory.build();
     REQUIRE(dv != nullptr);
     const ChildShapeCounts c = countByShape(dv);
     CHECK(c.boxes == 312u);  // NOLINT(readability/check)
@@ -80,7 +81,7 @@ TEST_CASE("DecayVolumeStructureBoxCount", "[decayvolume]") {
 TEST_CASE("DecayVolumeSensorTrapCount", "[decayvolume]") {
     Materials materials;
     SHiP::geometry::DecayVolumeFactory factory(materials);
-    GeoPhysVol* dv = factory.build();
+    const auto dv = factory.build();
     REQUIRE(dv != nullptr);
     const ChildShapeCounts c = countByShape(dv);
     CHECK(c.traps == 3400u);  // NOLINT(readability/check)
@@ -92,7 +93,7 @@ TEST_CASE("DecayVolumeSensorTrapCount", "[decayvolume]") {
 TEST_CASE("DecayVolumeChildCount", "[decayvolume]") {
     Materials materials;
     SHiP::geometry::DecayVolumeFactory factory(materials);
-    GeoPhysVol* dv = factory.build();
+    const auto dv = factory.build();
     REQUIRE(dv != nullptr);
     CHECK(dv->getNChildVols() == 3712u);  // NOLINT(readability/check)
 }
@@ -102,12 +103,12 @@ TEST_CASE("DecayVolumeChildCount", "[decayvolume]") {
 TEST_CASE("DecayVolumeHasHeliumFrustum", "[decayvolume]") {
     Materials materials;
     SHiP::geometry::DecayVolumeFactory factory(materials);
-    GeoPhysVol* dv = factory.build();
+    const auto dv = factory.build();
     REQUIRE(dv != nullptr);
     const GeoVPhysVol* he = nullptr;
     for (unsigned int i = 0; i < dv->getNChildVols(); ++i) {
         const GeoVPhysVol* child = &*dv->getChildVol(i);
-        if (child->getLogVol()->getName().find("helium") != std::string::npos) {
+        if (child->getLogVol()->getName().contains("helium")) {
             he = child;
             break;
         }
@@ -294,7 +295,7 @@ void collect(const GeoVPhysVol* dv, std::vector<Hexa>& helium, std::vector<Hexa>
 }
 
 struct Built {
-    GeoPhysVol* dv = nullptr;
+    GeoIntrusivePtr<GeoPhysVol> dv;
     std::vector<Hexa> helium, sbt;
 };
 
@@ -323,24 +324,25 @@ constexpr sbt::SBTParams vary(void (*apply)(sbt::SBTParams&)) {
 // the frustum well past it on purpose.
 Built buildFromParams(const sbt::SBTParams& params, const std::string& tag) {
     static Materials materials;
-    const GeoMaterial* air = materials.requireMaterial(sbt::kAirMaterial);
-    const GeoMaterial* steel = materials.requireMaterial(sbt::kSteelMaterial);
-    const GeoMaterial* alMat = materials.requireMaterial(sbt::kWallMaterial);
-    const GeoMaterial* labMat = materials.requireMaterial(sbt::kScintillatorMaterial);
-    const GeoMaterial* helium = materials.requireMaterial(sbt::kHeliumMaterial);
+    const auto air = materials.requireMaterial(sbt::kAirMaterial);
+    const auto steel = materials.requireMaterial(sbt::kSteelMaterial);
+    const auto alMat = materials.requireMaterial(sbt::kWallMaterial);
+    const auto labMat = materials.requireMaterial(sbt::kScintillatorMaterial);
+    const auto helium = materials.requireMaterial(sbt::kHeliumMaterial);
 
     // Generous container: this test cares about helium-vs-SBT, not the envelope.
-    const auto* boxShape = new GeoBox(10000.0, 10000.0, 40000.0);
-    auto* container = new GeoPhysVol(new GeoLogVol("/SHiP/test_container", boxShape, air));
+    const auto boxShape = make_intrusive<GeoBox>(10000.0, 10000.0, 40000.0);
+    const auto container = make_intrusive<GeoPhysVol>(
+        make_intrusive<GeoLogVol>("/SHiP/test_container", boxShape, air));
 
-    SHiP::geometry::SBTStructureBuilder::build(container, steel, tag + "/structure", params);
-    SHiP::geometry::SBTSensorBuilder::build(container, alMat, labMat, tag + "/sensors", params);
+    SHiP::geometry::SBTStructureBuilder::build(*container, steel, tag + "/structure", params);
+    SHiP::geometry::SBTSensorBuilder::build(*container, alMat, labMat, tag + "/sensors", params);
 
     // Derived here rather than read from kHeliumPieces, since the whole point
     // is a configuration the shipped array does not describe.
     const sbt::HeliumSlabs slabs = sbt::heliumSlabs(params);
     REQUIRE(slabs.count == 2u * static_cast<std::size_t>(params.nSubFrustum));
-    sbt::buildHelium(container, helium, slabs.view());
+    sbt::buildHelium(*container, helium, slabs.view());
 
     Built b;
     b.dv = container;
@@ -638,18 +640,18 @@ TEST_CASE("HeliumRejectsAnImpossibleSBT", "[decayvolume][envelope]") {
 // parameters must throw rather than produce negative-size shapes.
 TEST_CASE("SBTBuildersRejectMalformedParameters", "[decayvolume][envelope]") {
     static Materials materials;
-    const GeoMaterial* air = materials.requireMaterial(sbt::kAirMaterial);
-    auto* container = new GeoPhysVol(
-        new GeoLogVol("/SHiP/test_container", new GeoBox(10000.0, 10000.0, 40000.0), air));
+    const auto air = materials.requireMaterial(sbt::kAirMaterial);
+    const auto container = make_intrusive<GeoPhysVol>(make_intrusive<GeoLogVol>(
+        "/SHiP/test_container", make_intrusive<GeoBox>(10000.0, 10000.0, 40000.0), air));
 
     for (const sbt::SBTParams& params : {kInsideOutContainers, kNegativeWeb}) {
         CHECK_THROWS_AS(
             SHiP::geometry::SBTStructureBuilder::build(
-                container, materials.requireMaterial(sbt::kSteelMaterial), "/SHiP/bad", params),
+                *container, materials.requireMaterial(sbt::kSteelMaterial), "/SHiP/bad", params),
             std::invalid_argument);
         CHECK_THROWS_AS(
             SHiP::geometry::SBTSensorBuilder::build(
-                container, materials.requireMaterial(sbt::kWallMaterial),
+                *container, materials.requireMaterial(sbt::kWallMaterial),
                 materials.requireMaterial(sbt::kScintillatorMaterial), "/SHiP/bad", params),
             std::invalid_argument);
     }
@@ -661,7 +663,7 @@ TEST_CASE("SBTBuildersRejectMalformedParameters", "[decayvolume][envelope]") {
     for (const sbt::SBTParams& params : {kWallsOverfillNearPiece, kSubFrustaTooShort}) {
         CHECK_THROWS_AS(
             SHiP::geometry::SBTSensorBuilder::build(
-                container, materials.requireMaterial(sbt::kWallMaterial),
+                *container, materials.requireMaterial(sbt::kWallMaterial),
                 materials.requireMaterial(sbt::kScintillatorMaterial), "/SHiP/bad", params),
             std::invalid_argument);
     }

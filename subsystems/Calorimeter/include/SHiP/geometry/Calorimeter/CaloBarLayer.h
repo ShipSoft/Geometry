@@ -5,16 +5,18 @@
 
 #include "SHiP/geometry/Units.h"
 
+#include <GeoModelKernel/GeoIntrusivePtr.h>
+#include <GeoModelKernel/GeoLogVol.h>
+#include <GeoModelKernel/GeoVPhysVol.h>
+
+#include <cstdint>
 #include <string>
 #include <string_view>
-
-class GeoVPhysVol;
-class GeoLogVol;
 
 namespace SHiP::geometry {
 
 /// Which transverse axis the bars are replicated along.
-enum class BarAxis { AlongX, AlongY };
+enum class BarAxis : std::uint8_t { AlongX, AlongY };
 
 /**
  * @brief Places an array of identical scintillator bars into a mother volume.
@@ -25,8 +27,9 @@ enum class BarAxis { AlongX, AlongY };
  */
 namespace calo_bar {
 
-void placeLayer(GeoVPhysVol* mother, GeoLogVol const* barLog, units::LengthMm pitch, int nBars,
-                units::LengthMm zCenter, std::string_view tagPrefix, int layerIndex, BarAxis axis,
+void placeLayer(GeoVPhysVol& mother, const GeoIntrusivePtr<const GeoLogVol>& barLog,
+                units::LengthMm pitch, int nBars, units::LengthMm zCenter,
+                std::string_view tagPrefix, int layerIndex, BarAxis axis,
                 const std::string& nameSuffix = "");
 
 }  // namespace calo_bar

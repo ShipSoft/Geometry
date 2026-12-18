@@ -37,7 +37,7 @@ std::vector<MuonShieldFactory::MagnetData> blocks() {
 TEST_CASE("MuonShieldContainerSpansTheShieldAroundTheSnd", "[muonshield]") {
     Materials materials;
     MuonShieldFactory factory(materials);
-    GeoPhysVol* ms = factory.build();
+    const auto ms = factory.build();
     REQUIRE(ms != nullptr);
 
     // The container is a box with the SND's sections cut out of it, one cut
@@ -62,7 +62,7 @@ TEST_CASE("MuonShieldContainerSpansTheShieldAroundTheSnd", "[muonshield]") {
 TEST_CASE("MuonShieldBlocksMatchTable", "[muonshield]") {
     Materials materials;
     MuonShieldFactory factory(materials);
-    GeoPhysVol* ms = factory.build();
+    const auto ms = factory.build();
     REQUIRE(ms != nullptr);
 
     const auto expected = blocks();

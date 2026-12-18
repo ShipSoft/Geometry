@@ -5,12 +5,13 @@
 
 #include "SHiP/geometry/Units.h"
 
+#include <GeoModelKernel/GeoIntrusivePtr.h>
+#include <GeoModelKernel/GeoMaterial.h>
+#include <GeoModelKernel/GeoVPhysVol.h>
+
 #include <string>
 
-class GeoVPhysVol;
-class GeoMaterial;
-
-namespace SHiP::geometry {
+namespace SHiP::geometry::calo_fibre_hp {
 
 /**
  * @brief Builds one Hadronic Pre-shower Layer (HPL) of scintillating fibres.
@@ -19,13 +20,10 @@ namespace SHiP::geometry {
  * cylindrical fibres (cladding + core). Fibres run along Y when
  * @p fibresAlongY is true, along X otherwise.
  */
-namespace calo_fibre_hp {
+void buildLayer(GeoVPhysVol& mother, const GeoIntrusivePtr<const GeoMaterial>& aluminiumMat,
+                const GeoIntrusivePtr<const GeoMaterial>& fibreMat, const std::string& layerTag,
+                units::LengthMm zCenter, int layerIndex, units::LengthMm casingXY,
+                units::LengthMm casingZ, units::LengthMm fiberDiam, units::LengthMm fiberCoreDiam,
+                bool fibresAlongY, const std::string& nameSuffix);
 
-void buildLayer(GeoVPhysVol* mother, const GeoMaterial* aluminiumMat, const GeoMaterial* fibreMat,
-                const std::string& layerTag, units::LengthMm zCenter, int layerIndex,
-                units::LengthMm casingXY, units::LengthMm casingZ, units::LengthMm fiberDiam,
-                units::LengthMm fiberCoreDiam, bool fibresAlongY, const std::string& nameSuffix);
-
-}  // namespace calo_fibre_hp
-
-}  // namespace SHiP::geometry
+}  // namespace SHiP::geometry::calo_fibre_hp

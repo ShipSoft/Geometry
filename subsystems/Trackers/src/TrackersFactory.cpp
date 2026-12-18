@@ -11,6 +11,7 @@
 #include <GeoModelKernel/GeoDefinitions.h>
 #include <GeoModelKernel/GeoFullPhysVol.h>
 #include <GeoModelKernel/GeoIdentifierTag.h>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
 #include <GeoModelKernel/GeoNameTag.h>
 #include <GeoModelKernel/GeoPhysVol.h>
@@ -113,11 +114,12 @@ GeoIntrusivePtr<GeoPhysVol> TrackersFactory::build() {
 }
 
 GeoIntrusivePtr<GeoPhysVol> TrackersFactory::build(Publishers& publishers) {
-    const GeoMaterial* air = m_materials.requireMaterial("Air");
+    const auto air = m_materials.requireMaterial("Air");
 
     // Container volume spanning all 4 stations.
-    auto const* containerBox = new GeoBox(gm(s_halfX), gm(s_halfY), gm(s_containerHalfZ));
-    const auto* containerLog = new GeoLogVol("/SHiP/trackers", containerBox, air);
+    const auto containerBox =
+        make_intrusive<GeoBox>(gm(s_halfX), gm(s_halfY), gm(s_containerHalfZ));
+    const auto containerLog = make_intrusive<GeoLogVol>("/SHiP/trackers", containerBox, air);
     const auto containerPhys = make_intrusive<GeoPhysVol>(containerLog);
 
     const std::array<units::LengthMm, s_nStations> stationZ = {s_station1Z, s_station2Z,
@@ -127,17 +129,17 @@ GeoIntrusivePtr<GeoPhysVol> TrackersFactory::build(Publishers& publishers) {
     // (see the end of this function).
     Publishers staged;
     for (int i = 0; i < s_nStations; ++i) {
-        GeoFullPhysVol* stationPhys = buildStation(i);
+        const auto stationPhys = buildStation(i);
 
         // Place the station relative to the container centre.
-        const double relativeZ = gm(stationZ[i] - s_containerCentreZ);
-        const GeoTrf::Transform3D stationTrf = GeoTrf::Translate3D(0.0, 0.0, relativeZ);
+        const double relativeZ = gm(stationZ.at(i) - s_containerCentreZ);
+        const GeoTrf::Translate3D stationTrf(0.0, 0.0, relativeZ);
 
         // Name kept as "/SHiP/trackers/station_<n>" for downstream lookups.
         const std::string stationName = "/SHiP/trackers/station_" + std::to_string(i + 1);
-        containerPhys->add(new GeoNameTag(stationName));
-        containerPhys->add(new GeoIdentifierTag(i));
-        containerPhys->add(new GeoTransform(stationTrf));
+        containerPhys->add(make_intrusive<GeoNameTag>(stationName));
+        containerPhys->add(make_intrusive<GeoIdentifierTag>(i));
+        containerPhys->add(make_intrusive<GeoTransform>(stationTrf));
         containerPhys->add(stationPhys);
         // Published for tracking. This is a first step that matches Trout's
         // current tracking geometry (ShipSoft/Trout#71), where ACTS's GeoModel
@@ -152,11 +154,11 @@ GeoIntrusivePtr<GeoPhysVol> TrackersFactory::build(Publishers& publishers) {
     // Inert tracker-magnet marker, in the gap between station 2 and the
     // spectrometer-magnet yoke (see buildTrackerMagnet / s_trackerMagnetZ).
     {
-        GeoPhysVol* trackerMagnet = buildTrackerMagnet();
+        const auto trackerMagnet = buildTrackerMagnet();
         const double relativeZ = gm(s_trackerMagnetZ - s_containerCentreZ);
-        containerPhys->add(new GeoNameTag("/SHiP/trackers/tracker_magnet"));
-        containerPhys->add(new GeoIdentifierTag(s_nStations));
-        containerPhys->add(new GeoTransform(GeoTrf::Translate3D(0.0, 0.0, relativeZ)));
+        containerPhys->add(make_intrusive<GeoNameTag>("/SHiP/trackers/tracker_magnet"));
+        containerPhys->add(make_intrusive<GeoIdentifierTag>(s_nStations));
+        containerPhys->add(make_intrusive<GeoTransform>(GeoTrf::Translate3D(0.0, 0.0, relativeZ)));
         containerPhys->add(trackerMagnet);
     }
 
@@ -168,21 +170,21 @@ GeoIntrusivePtr<GeoPhysVol> TrackersFactory::build(Publishers& publishers) {
 
 // ── buildStation ─────────────────────────────────────────────────────────────
 
-GeoFullPhysVol* TrackersFactory::buildStation(int stationIndex) {
-    const GeoMaterial* air = m_materials.requireMaterial("Air");
+GeoIntrusivePtr<GeoFullPhysVol> TrackersFactory::buildStation(int stationIndex) {
+    const auto air = m_materials.requireMaterial("Air");
 
     // Station envelope: fixed GDML statbox size. Kept exactly so the geometry
     // consistency test (station box <= 3000 x 3500 x 500 mm) still passes.
     const std::string stationName = "/SHiP/trackers/station_" + std::to_string(stationIndex + 1);
-    auto const* stationBox = new GeoBox(gm(s_halfX), gm(s_halfY), gm(s_halfZ));
-    const auto* stationLog = new GeoLogVol(stationName, stationBox, air);
+    const auto stationBox = make_intrusive<GeoBox>(gm(s_halfX), gm(s_halfY), gm(s_halfZ));
+    const auto stationLog = make_intrusive<GeoLogVol>(stationName, stationBox, air);
     // A full physical volume, so that it can be published (see build()).
-    auto* stationPhys = new GeoFullPhysVol(stationLog);
+    const auto stationPhys = make_intrusive<GeoFullPhysVol>(stationLog);
 
     // Four stereo views, stacked along Z within the station, each rotated
     // about the beam axis by its signed stereo angle.
     for (int v = 0; v < s_nViews; ++v) {
-        GeoPhysVol* viewPhys = buildView(stationIndex, v);
+        const auto viewPhys = buildView(stationIndex, v);
 
         const auto zView = -0.5 * (s_nViews - 1) * kViewPitch + v * kViewPitch;
         const double angleRad = gm(stereoSignedDeg(v));
@@ -190,9 +192,9 @@ GeoFullPhysVol* TrackersFactory::buildStation(int stationIndex) {
             GeoTrf::Translate3D(0.0, 0.0, gm(zView)) * GeoTrf::RotateZ3D(angleRad);
 
         const std::string viewName = stationName + "/view_" + std::to_string(v);
-        stationPhys->add(new GeoNameTag(viewName));
-        stationPhys->add(new GeoIdentifierTag(v));
-        stationPhys->add(new GeoTransform(viewTrf));
+        stationPhys->add(make_intrusive<GeoNameTag>(viewName));
+        stationPhys->add(make_intrusive<GeoIdentifierTag>(v));
+        stationPhys->add(make_intrusive<GeoTransform>(viewTrf));
         stationPhys->add(viewPhys);
     }
 
@@ -201,41 +203,43 @@ GeoFullPhysVol* TrackersFactory::buildStation(int stationIndex) {
 
 // ── buildView ────────────────────────────────────────────────────────────────
 
-GeoPhysVol* TrackersFactory::buildView(int stationIndex, int viewIndex) {
+GeoIntrusivePtr<GeoPhysVol> TrackersFactory::buildView(int stationIndex, int viewIndex) {
     // The stereo rotation is applied by the parent station; the view is built
     // unrotated here. It holds a material frame plus two staggered sub-layers.
-    const GeoMaterial* air = m_materials.requireMaterial("Air");
+    const auto air = m_materials.requireMaterial("Air");
 
     const std::string viewName = "/SHiP/trackers/station_" + std::to_string(stationIndex + 1) +
                                  "/view_" + std::to_string(viewIndex);
 
-    auto const* viewBox = new GeoBox(gm(kViewHalfX), gm(kViewHalfY), gm(kViewHalfZ));
-    const auto* viewLog = new GeoLogVol(viewName + "/envelope", viewBox, air);
-    auto* viewPhys = new GeoPhysVol(viewLog);
+    const auto viewBox = make_intrusive<GeoBox>(gm(kViewHalfX), gm(kViewHalfY), gm(kViewHalfZ));
+    const auto viewLog = make_intrusive<GeoLogVol>(viewName + "/envelope", viewBox, air);
+    const auto viewPhys = make_intrusive<GeoPhysVol>(viewLog);
 
     // Material frame.
     {
-        GeoPhysVol* framePhys = buildFrame(stationIndex, viewIndex);
-        viewPhys->add(new GeoNameTag(viewName + "/frame"));
-        viewPhys->add(new GeoIdentifierTag(0));
-        viewPhys->add(new GeoTransform(GeoTrf::Transform3D::Identity()));
+        const auto framePhys = buildFrame(stationIndex, viewIndex);
+        viewPhys->add(make_intrusive<GeoNameTag>(viewName + "/frame"));
+        viewPhys->add(make_intrusive<GeoIdentifierTag>(0));
+        viewPhys->add(make_intrusive<GeoTransform>(GeoTrf::Transform3D::Identity()));
         viewPhys->add(framePhys);
     }
 
     // Two sub-layers of straws at z = ±kSubLayerOffsetZ.
 
     {
-        GeoPhysVol* sub0 = buildSubLayer(stationIndex, viewIndex, false);
-        viewPhys->add(new GeoNameTag(viewName + "/sublayer_0"));
-        viewPhys->add(new GeoIdentifierTag(0));
-        viewPhys->add(new GeoTransform(GeoTrf::Translate3D(0.0, 0.0, gm(-kSubLayerOffsetZ))));
+        const auto sub0 = buildSubLayer(stationIndex, viewIndex, false);
+        viewPhys->add(make_intrusive<GeoNameTag>(viewName + "/sublayer_0"));
+        viewPhys->add(make_intrusive<GeoIdentifierTag>(0));
+        viewPhys->add(
+            make_intrusive<GeoTransform>(GeoTrf::Translate3D(0.0, 0.0, gm(-kSubLayerOffsetZ))));
         viewPhys->add(sub0);
     }
     {
-        GeoPhysVol* sub1 = buildSubLayer(stationIndex, viewIndex, true);
-        viewPhys->add(new GeoNameTag(viewName + "/sublayer_1"));
-        viewPhys->add(new GeoIdentifierTag(1));
-        viewPhys->add(new GeoTransform(GeoTrf::Translate3D(0.0, 0.0, gm(+kSubLayerOffsetZ))));
+        const auto sub1 = buildSubLayer(stationIndex, viewIndex, true);
+        viewPhys->add(make_intrusive<GeoNameTag>(viewName + "/sublayer_1"));
+        viewPhys->add(make_intrusive<GeoIdentifierTag>(1));
+        viewPhys->add(
+            make_intrusive<GeoTransform>(GeoTrf::Translate3D(0.0, 0.0, gm(+kSubLayerOffsetZ))));
         viewPhys->add(sub1);
     }
 
@@ -244,31 +248,33 @@ GeoPhysVol* TrackersFactory::buildView(int stationIndex, int viewIndex) {
 
 // ── buildFrame ───────────────────────────────────────────────────────────────
 
-GeoPhysVol* TrackersFactory::buildFrame(int stationIndex, int viewIndex) {
-    const GeoMaterial* frameMat = m_materials.requireMaterial(m_frameMaterialName);
+GeoIntrusivePtr<GeoPhysVol> TrackersFactory::buildFrame(int stationIndex, int viewIndex) {
+    const auto frameMat = m_materials.requireMaterial(m_frameMaterialName);
 
     // Hollow rectangle = outer box minus aperture box. The inner box is made
     // slightly thicker in Z so the subtraction punches cleanly through.
-    auto const* outerBox = new GeoBox(gm(kFrameHalfX), gm(kFrameHalfY), gm(s_frameHalfZ));
-    auto const* innerBox =
-        new GeoBox(gm(kApertureHalfX), gm(kApertureHalfY), gm(s_frameHalfZ + 1.0 * mm));
-    const auto* frameShape = new GeoShapeSubtraction(outerBox, innerBox);
+    const auto outerBox =
+        make_intrusive<GeoBox>(gm(kFrameHalfX), gm(kFrameHalfY), gm(s_frameHalfZ));
+    const auto innerBox =
+        make_intrusive<GeoBox>(gm(kApertureHalfX), gm(kApertureHalfY), gm(s_frameHalfZ + 1.0 * mm));
+    const auto frameShape = make_intrusive<GeoShapeSubtraction>(outerBox, innerBox);
 
     const std::string frameName = "/SHiP/trackers/station_" + std::to_string(stationIndex + 1) +
                                   "/view_" + std::to_string(viewIndex) + "/frame_body";
-    const auto* frameLog = new GeoLogVol(frameName, frameShape, frameMat);
-    auto* framePhys = new GeoPhysVol(frameLog);
+    const auto frameLog = make_intrusive<GeoLogVol>(frameName, frameShape, frameMat);
+    const auto framePhys = make_intrusive<GeoPhysVol>(frameLog);
 
     return framePhys;
 }
 
 // ── buildSubLayer ────────────────────────────────────────────────────────────
 
-GeoPhysVol* TrackersFactory::buildSubLayer(int stationIndex, int viewIndex, bool shifted) {
+GeoIntrusivePtr<GeoPhysVol> TrackersFactory::buildSubLayer(int stationIndex, int viewIndex,
+                                                           bool shifted) {
     // A sub-layer is a thin air slab holding s_nStraws straws. Both the
     // nominal and the shifted sub-layer share the same symmetric XY footprint;
     // the half-pitch Y stagger is applied here, per straw, via `shifted`.
-    const GeoMaterial* air = m_materials.requireMaterial("Air");
+    const auto air = m_materials.requireMaterial("Air");
 
     const auto pitch = 2.0 * s_strawRadius;                    // 20 mm
     const auto yStagger = shifted ? s_strawRadius : 0.0 * mm;  // +10 mm if shifted
@@ -276,9 +282,10 @@ GeoPhysVol* TrackersFactory::buildSubLayer(int stationIndex, int viewIndex, bool
     const std::string subName = "/SHiP/trackers/station_" + std::to_string(stationIndex + 1) +
                                 "/view_" + std::to_string(viewIndex) + "/sublayer_" +
                                 (shifted ? "1" : "0") + "_body";
-    auto const* subBox = new GeoBox(gm(kSubLayerHalfX), gm(kSubLayerHalfY), gm(kSubLayerHalfZ));
-    const auto* subLog = new GeoLogVol(subName, subBox, air);
-    auto* subPhys = new GeoPhysVol(subLog);
+    const auto subBox =
+        make_intrusive<GeoBox>(gm(kSubLayerHalfX), gm(kSubLayerHalfY), gm(kSubLayerHalfZ));
+    const auto subLog = make_intrusive<GeoLogVol>(subName, subBox, air);
+    const auto subPhys = make_intrusive<GeoPhysVol>(subLog);
 
     // Globally-unique straw id seed: the GeoSerialIdentifier base so every
     // straw keeps a unique id across the whole subsystem (station, view,
@@ -298,20 +305,19 @@ GeoPhysVol* TrackersFactory::buildSubLayer(int stationIndex, int viewIndex, bool
     // reproduces the "<subName>/straw_<i>" names.
     const GeoGenfun::Variable i;
     GeoGenfun::GENFUNCTION yStraw = gm(yStart + yStagger) + gm(pitch) * i;
-    GeoXF::TRANSFUNCTION strawXF =
-        GeoXF::Pow(GeoTrf::Transform3D(GeoTrf::Translate3D(0.0, gm(1.0 * mm), 0.0)), yStraw) *
-        GeoTrf::Transform3D(GeoTrf::RotateY3D(gm(90.0 * units::deg)));
+    GeoXF::TRANSFUNCTION strawXF = GeoXF::Pow(GeoTrf::Translate3D(0.0, gm(1.0 * mm), 0.0), yStraw) *
+                                   GeoTrf::RotateY3D(gm(90.0 * units::deg));
 
-    subPhys->add(new GeoSerialDenominator(subName + "/straw_"));
-    subPhys->add(new GeoSerialIdentifier(strawUid));
-    subPhys->add(new GeoSerialTransformer(buildStraw(), &strawXF, s_nStraws));
+    subPhys->add(make_intrusive<GeoSerialDenominator>(subName + "/straw_"));
+    subPhys->add(make_intrusive<GeoSerialIdentifier>(strawUid));
+    subPhys->add(make_intrusive<GeoSerialTransformer>(buildStraw(), &strawXF, s_nStraws));
 
     return subPhys;
 }
 
 // ── buildStraw ───────────────────────────────────────────────────────────────
 
-GeoPhysVol* TrackersFactory::buildStraw() {
+GeoIntrusivePtr<GeoPhysVol> TrackersFactory::buildStraw() {
     // A straw is a solid Mylar cylinder (the wall) with a gas daughter that
     // fills the interior. Modelling the wall as a solid cylinder rather than a
     // hollow tube keeps the gas fully contained, with no mother-daughter
@@ -324,24 +330,24 @@ GeoPhysVol* TrackersFactory::buildStraw() {
         return m_strawPhys.get();
     }
 
-    const GeoMaterial* mylar = m_materials.requireMaterial("Mylar");
-    const GeoMaterial* gas = m_materials.requireMaterial("ArCO2_70_30");
+    const auto mylar = m_materials.requireMaterial("Mylar");
+    const auto gas = m_materials.requireMaterial("ArCO2_70_30");
 
     const auto rGas = s_strawRadius - s_wallThickness;
     const auto rWall = s_strawRadius;
     const auto halfLength = s_strawLength / 2.0;
 
-    auto const* wallTube = new GeoTube(0.0, gm(rWall), gm(halfLength));
-    const auto* wallLog = new GeoLogVol("/SHiP/trackers/straw_wall", wallTube, mylar);
-    auto* wallPhys = new GeoPhysVol(wallLog);
+    const auto wallTube = make_intrusive<GeoTube>(0.0, gm(rWall), gm(halfLength));
+    const auto wallLog = make_intrusive<GeoLogVol>("/SHiP/trackers/straw_wall", wallTube, mylar);
+    const auto wallPhys = make_intrusive<GeoPhysVol>(wallLog);
 
-    auto const* gasTube = new GeoTube(0.0, gm(rGas), gm(halfLength));
-    const auto* gasLog = new GeoLogVol("/SHiP/trackers/straw_gas", gasTube, gas);
-    auto* gasPhys = new GeoPhysVol(gasLog);
+    const auto gasTube = make_intrusive<GeoTube>(0.0, gm(rGas), gm(halfLength));
+    const auto gasLog = make_intrusive<GeoLogVol>("/SHiP/trackers/straw_gas", gasTube, gas);
+    const auto gasPhys = make_intrusive<GeoPhysVol>(gasLog);
 
-    wallPhys->add(new GeoNameTag("/SHiP/trackers/straw_gas"));
-    wallPhys->add(new GeoIdentifierTag(0));
-    wallPhys->add(new GeoTransform(GeoTrf::Transform3D::Identity()));
+    wallPhys->add(make_intrusive<GeoNameTag>("/SHiP/trackers/straw_gas"));
+    wallPhys->add(make_intrusive<GeoIdentifierTag>(0));
+    wallPhys->add(make_intrusive<GeoTransform>(GeoTrf::Transform3D::Identity()));
     wallPhys->add(gasPhys);
 
     m_strawPhys = wallPhys;
@@ -350,18 +356,18 @@ GeoPhysVol* TrackersFactory::buildStraw() {
 
 // ── buildTrackerMagnet ───────────────────────────────────────────────────────
 
-GeoPhysVol* TrackersFactory::buildTrackerMagnet() {
+GeoIntrusivePtr<GeoPhysVol> TrackersFactory::buildTrackerMagnet() {
     // Inert, air-filled marker for the tracker magnet. It is deliberately
     // sized to fit the ~0.5 m gap between station 2 and the spectrometer
     // magnet yoke, so it does not overlap the separate Magnet subsystem.
     // It is NOT a physically-scaled dipole — it gives the tracker magnet a
     // named placeholder volume that simulation/field code can locate by the
     // log-volume name "/SHiP/trackers/tracker_magnet".
-    const GeoMaterial* air = m_materials.requireMaterial("Air");
+    const auto air = m_materials.requireMaterial("Air");
 
-    auto const* box = new GeoBox(gm(s_halfX), gm(s_halfY), gm(s_trackerMagnetHalfZ));
-    const auto* log = new GeoLogVol("/SHiP/trackers/tracker_magnet", box, air);
-    auto* phys = new GeoPhysVol(log);
+    const auto box = make_intrusive<GeoBox>(gm(s_halfX), gm(s_halfY), gm(s_trackerMagnetHalfZ));
+    const auto log = make_intrusive<GeoLogVol>("/SHiP/trackers/tracker_magnet", box, air);
+    const auto phys = make_intrusive<GeoPhysVol>(log);
 
     return phys;
 }

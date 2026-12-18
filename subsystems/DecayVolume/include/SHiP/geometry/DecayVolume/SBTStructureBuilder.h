@@ -5,10 +5,11 @@
 
 #include "SHiP/geometry/DecayVolume/SBTConstants.h"
 
-#include <string>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
+#include <GeoModelKernel/GeoMaterial.h>
+#include <GeoModelKernel/GeoVPhysVol.h>
 
-class GeoVPhysVol;
-class GeoMaterial;
+#include <string>
 
 namespace SHiP::geometry {
 
@@ -27,7 +28,7 @@ class SBTStructureBuilder {
     /// and H-beam parameters come from SBTConstants.h; @p tag is the
     /// volume-name prefix.
     /// @throws std::invalid_argument if !sbt::isWellFormed(params).
-    static void build(GeoVPhysVol* mother, const GeoMaterial* steel,
+    static void build(GeoVPhysVol& mother, const GeoIntrusivePtr<const GeoMaterial>& steel,
                       const std::string& tag = "/SHiP/decay_volume/sbt/structure",
                       const sbt::SBTParams& params = sbt::kSBT);
 };

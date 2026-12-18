@@ -6,9 +6,10 @@
 #include "SHiP/geometry/SubsystemDescriptor.h"
 #include "SHiP/geometry/Units.h"
 
-#include <array>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
+#include <GeoModelKernel/GeoPhysVol.h>
 
-class GeoPhysVol;
+#include <array>
 
 namespace SHiP::geometry {
 
@@ -83,7 +84,7 @@ class NeutrinoDetectorFactory {
                 .isWorld = false};
     }
     /// Build the SND geometry; returns the air container.
-    [[nodiscard]] GeoPhysVol* build();
+    [[nodiscard]] GeoIntrusivePtr<GeoPhysVol> build();
 
     // ── Container envelope ──────────────────────────────────────────────
     /// One step of the container along the beam, in the container frame: a

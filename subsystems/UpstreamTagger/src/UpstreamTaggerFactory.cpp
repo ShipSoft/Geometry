@@ -4,17 +4,18 @@
 #include "SHiP/geometry/UpstreamTagger/UpstreamTaggerFactory.h"
 
 #include "SHiP/geometry/Materials.h"
+#include "SHiP/geometry/Placement.h"
 #include "SHiP/geometry/StaticChecks.h"
 #include "SHiP/geometry/SubsystemRegistry.h"
 
 #include <GeoModelKernel/GeoBox.h>
 #include <GeoModelKernel/GeoDefinitions.h>
 #include <GeoModelKernel/GeoFullPhysVol.h>
-#include <GeoModelKernel/GeoIdentifierTag.h>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
-#include <GeoModelKernel/GeoNameTag.h>
+#include <GeoModelKernel/GeoMaterial.h>
 #include <GeoModelKernel/GeoPhysVol.h>
-#include <GeoModelKernel/GeoTransform.h>
+#include <GeoModelKernel/GeoVPhysVol.h>
 
 #include <array>
 #include <cstddef>
@@ -160,23 +161,23 @@ static_assert(
 
 // Create an air region envelope, place it in @p container at (xc, yc, zc),
 // and return it so its tile grid can be added. All inputs in GeoModel units.
-GeoPhysVol* makeRegionEnvelope(GeoVPhysVol* container, const GeoMaterial* air,
-                               const std::string& name, int id, double halfX, double halfY,
-                               double halfZ, double xc, double yc, double zc) {
-    auto const* box = new GeoBox(halfX, halfY, halfZ);
-    auto const* log = new GeoLogVol(name + "_env", box, air);
-    auto* phys = new GeoPhysVol(log);
-    container->add(new GeoNameTag(name));
-    container->add(new GeoIdentifierTag(id));
-    container->add(new GeoTransform(GeoTrf::Translate3D(xc, yc, zc)));
-    container->add(phys);
+GeoIntrusivePtr<GeoPhysVol> makeRegionEnvelope(GeoVPhysVol& container,
+                                               const GeoIntrusivePtr<const GeoMaterial>& air,
+                                               const std::string& name, int id, double halfX,
+                                               double halfY, double halfZ, double xc, double yc,
+                                               double zc) {
+    const auto box = make_intrusive<GeoBox>(halfX, halfY, halfZ);
+    const auto log = make_intrusive<GeoLogVol>(name + "_env", box, air);
+    const auto phys = make_intrusive<GeoPhysVol>(log);
+    placeChild(container, phys, name, id, GeoTrf::Translate3D(xc, yc, zc));
     return phys;
 }
 
 // Fill @p env with a regular grid of identical tiles sharing @p tileLog,
 // centred on the region. The regions are whole numbers of tiles wide
 // (asserted above), so the grid fills the region exactly.
-void placeTileGrid(GeoVPhysVol* env, const GeoLogVol* tileLog, const Region& region) {
+void placeTileGrid(GeoVPhysVol& env, const GeoIntrusivePtr<const GeoLogVol>& tileLog,
+                   const Region& region) {
     const int nX = tileCount(region.halfX, region.pitch());
     const int nY = tileCount(region.halfY, region.pitch());
     const double pitch = gm(region.pitch());
@@ -190,11 +191,8 @@ void placeTileGrid(GeoVPhysVol* env, const GeoLogVol* tileLog, const Region& reg
         for (int iy = 0; iy < nY; ++iy) {
             const std::string tileName =
                 regionName + "/tile_" + std::to_string(ix) + "_" + std::to_string(iy);
-            env->add(new GeoNameTag(tileName));
-            env->add(new GeoIdentifierTag(tileId++));
-            env->add(
-                new GeoTransform(GeoTrf::Translate3D(x0 + (ix * pitch), y0 + (iy * pitch), 0.0)));
-            env->add(new GeoPhysVol(tileLog));
+            placeChild(env, make_intrusive<GeoPhysVol>(tileLog), tileName, tileId++,
+                       GeoTrf::Translate3D(x0 + (ix * pitch), y0 + (iy * pitch), 0.0));
         }
     }
 }
@@ -207,15 +205,15 @@ UpstreamTaggerFactory::UpstreamTaggerFactory(Materials& materials) : m_materials
 
 // ── build ────────────────────────────────────────────────────────────────────
 
-GeoVPhysVol* UpstreamTaggerFactory::build() {
-    const GeoMaterial* air = m_materials.requireMaterial("Air");
-    const GeoMaterial* polystyrene = m_materials.requireMaterial("Polystyrene");
+GeoIntrusivePtr<GeoFullPhysVol> UpstreamTaggerFactory::build() {
+    const auto air = m_materials.requireMaterial("Air");
+    const auto polystyrene = m_materials.requireMaterial("Polystyrene");
 
     // Container: a GeoFullPhysVol so the tagger keeps a sensitive tree-top.
     // Dimensions are unchanged from the previous slab.
-    auto const* containerBox = new GeoBox(gm(s_halfX), gm(s_halfY), gm(s_halfZ));
-    auto const* containerLog = new GeoLogVol("/SHiP/upstream_tagger", containerBox, air);
-    auto* containerPhys = new GeoFullPhysVol(containerLog);
+    const auto containerBox = make_intrusive<GeoBox>(gm(s_halfX), gm(s_halfY), gm(s_halfZ));
+    const auto containerLog = make_intrusive<GeoLogVol>("/SHiP/upstream_tagger", containerBox, air);
+    const auto containerPhys = make_intrusive<GeoFullPhysVol>(containerLog);
 
     // Tile shapes (faces s_fineFace / s_coarseFace; full thicknesses
     // s_fineThickness / s_coarseThickness).
@@ -224,21 +222,23 @@ GeoVPhysVol* UpstreamTaggerFactory::build() {
 
     // One reusable GeoLogVol per granularity, shared across all regions
     // (the GeoModel idiom used by the calorimeter bar layers).
-    auto const* fineTileLog = new GeoLogVol(
-        "/SHiP/upstream_tagger/fine_tile",
-        new GeoBox(0.5 * gm(s_fineFace), 0.5 * gm(s_fineFace), fineHalfZ), polystyrene);
-    auto const* coarseTileLog = new GeoLogVol(
-        "/SHiP/upstream_tagger/coarse_tile",
-        new GeoBox(0.5 * gm(s_coarseFace), 0.5 * gm(s_coarseFace), coarseHalfZ), polystyrene);
+    const auto fineTileBox =
+        make_intrusive<GeoBox>(0.5 * gm(s_fineFace), 0.5 * gm(s_fineFace), fineHalfZ);
+    const GeoIntrusivePtr<const GeoLogVol> fineTileLog =
+        make_intrusive<GeoLogVol>("/SHiP/upstream_tagger/fine_tile", fineTileBox, polystyrene);
+    const auto coarseTileBox =
+        make_intrusive<GeoBox>(0.5 * gm(s_coarseFace), 0.5 * gm(s_coarseFace), coarseHalfZ);
+    const GeoIntrusivePtr<const GeoLogVol> coarseTileLog =
+        make_intrusive<GeoLogVol>("/SHiP/upstream_tagger/coarse_tile", coarseTileBox, polystyrene);
 
     int regionId = 0;
     for (const auto& r : kRegions) {
         const double halfX = gm(r.halfX);
         const double halfY = gm(r.halfY);
         const double envHalfZ = (r.fine ? fineHalfZ : coarseHalfZ) + gm(s_env_z_margin);
-        auto* env = makeRegionEnvelope(containerPhys, air, r.name, regionId++, halfX, halfY,
-                                       envHalfZ, gm(r.ctrX), gm(r.ctrY), 0.0);
-        placeTileGrid(env, r.fine ? fineTileLog : coarseTileLog, r);
+        const auto env = makeRegionEnvelope(*containerPhys, air, r.name, regionId++, halfX, halfY,
+                                            envHalfZ, gm(r.ctrX), gm(r.ctrY), 0.0);
+        placeTileGrid(*env, r.fine ? fineTileLog : coarseTileLog, r);
     }
 
     return containerPhys;

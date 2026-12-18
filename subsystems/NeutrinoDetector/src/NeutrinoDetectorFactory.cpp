@@ -9,6 +9,7 @@
 #include <GeoModelKernel/GeoBox.h>
 #include <GeoModelKernel/GeoDefinitions.h>
 #include <GeoModelKernel/GeoIdentifierTag.h>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
 #include <GeoModelKernel/GeoNameTag.h>
 #include <GeoModelKernel/GeoPhysVol.h>
@@ -23,6 +24,7 @@
 
 #include <GeoGenericFunctions/Variable.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <string>
@@ -178,31 +180,33 @@ static_assert(hcalIronFitsSections(), "an HCAL iron plate is wider than its sect
 
 /// Place one shared log volume as a child with a per-instance name, copy id,
 /// and position.
-void placeChild(GeoVPhysVol* mother, const GeoLogVol* log, const std::string& name, int id,
-                LengthMm x, LengthMm y, LengthMm z) {
-    mother->add(new GeoNameTag(name));
-    mother->add(new GeoIdentifierTag(id));
-    mother->add(new GeoTransform(GeoTrf::Translate3D(gm(x), gm(y), gm(z))));
-    mother->add(new GeoPhysVol(log));
+void placeChild(GeoVPhysVol& mother, const GeoIntrusivePtr<const GeoLogVol>& log,
+                const std::string& name, int id, LengthMm x, LengthMm y, LengthMm z) {
+    mother.add(make_intrusive<GeoNameTag>(name));
+    mother.add(make_intrusive<GeoIdentifierTag>(id));
+    mother.add(make_intrusive<GeoTransform>(GeoTrf::Translate3D(gm(x), gm(y), gm(z))));
+    mother.add(make_intrusive<GeoPhysVol>(log));
 }
 
 /// Build the upstream PVT veto: three planes of seven bars, laid out working
 /// upstream from @p zDownstreamFace (planes 0/1 horizontal and staggered in
 /// Y, plane 2 vertical).
-void buildVeto(GeoVPhysVol* mother, const GeoMaterial* pvt, LengthMm zDownstreamFace) {
+void buildVeto(GeoVPhysVol& mother, const GeoIntrusivePtr<const GeoMaterial>& pvt,
+               LengthMm zDownstreamFace) {
     const double halfL = 0.5 * gm(s_veto_bar_length);
     const double halfW = 0.5 * gm(s_veto_bar_width);
     const double halfT = 0.5 * gm(s_veto_bar_thickness);
 
-    const auto* horizLog =
-        new GeoLogVol(std::string(kBase) + "/veto/bar_h", new GeoBox(halfL, halfW, halfT), pvt);
-    const auto* vertLog =
-        new GeoLogVol(std::string(kBase) + "/veto/bar_v", new GeoBox(halfW, halfL, halfT), pvt);
+    const auto horizLog = make_intrusive<GeoLogVol>(
+        std::string(kBase) + "/veto/bar_h", make_intrusive<GeoBox>(halfL, halfW, halfT), pvt);
+    const auto vertLog = make_intrusive<GeoLogVol>(
+        std::string(kBase) + "/veto/bar_v", make_intrusive<GeoBox>(halfW, halfL, halfT), pvt);
 
-    const LengthMm zc[3] = {zDownstreamFace - 2.5 * s_veto_bar_thickness - 2.0 * s_veto_plane_gap,
-                            zDownstreamFace - 1.5 * s_veto_bar_thickness - 1.0 * s_veto_plane_gap,
-                            zDownstreamFace - 0.5 * s_veto_bar_thickness};
-    const LengthMm yShift[3] = {+s_veto_shift_y, -s_veto_shift_y, 0.0 * mm};
+    const std::array<LengthMm, 3> zc = {
+        zDownstreamFace - 2.5 * s_veto_bar_thickness - 2.0 * s_veto_plane_gap,
+        zDownstreamFace - 1.5 * s_veto_bar_thickness - 1.0 * s_veto_plane_gap,
+        zDownstreamFace - 0.5 * s_veto_bar_thickness};
+    const std::array<LengthMm, 3> yShift = {+s_veto_shift_y, -s_veto_shift_y, 0.0 * mm};
 
     for (int p = 0; p < 3; ++p) {
         const bool vertical = (p == 2);
@@ -210,10 +214,10 @@ void buildVeto(GeoVPhysVol* mother, const GeoMaterial* pvt, LengthMm zDownstream
             const LengthMm stack =
                 -0.5 * s_veto_plane_xy + 0.5 * s_veto_bar_width + b * s_veto_bar_width;
             const LengthMm x = vertical ? stack : 0.0 * mm;
-            const LengthMm y = vertical ? 0.0 * mm : stack + yShift[p];
+            const LengthMm y = vertical ? 0.0 * mm : stack + yShift.at(p);
             const std::string name =
                 std::string(kBase) + "/veto/P" + std::to_string(p) + "_B" + std::to_string(b);
-            placeChild(mother, vertical ? vertLog : horizLog, name, (p * 10) + b, x, y, zc[p]);
+            placeChild(mother, vertical ? vertLog : horizLog, name, (p * 10) + b, x, y, zc.at(p));
         }
     }
 }
@@ -222,18 +226,21 @@ void buildVeto(GeoVPhysVol* mother, const GeoMaterial* pvt, LengthMm zDownstream
 /// by an X and a Y silicon plane, placed directly in the container starting at
 /// @p zStart. A timing layer (a silicon station and an air gap) follows every
 /// 40th layer; the timing planes are numbered 0-2.
-void buildTarget(GeoVPhysVol* mother, const GeoMaterial* tungsten, const GeoMaterial* silicon,
-                 LengthMm zStart) {
+void buildTarget(GeoVPhysVol& mother, const GeoIntrusivePtr<const GeoMaterial>& tungsten,
+                 const GeoIntrusivePtr<const GeoMaterial>& silicon, LengthMm zStart) {
     const double halfXY = 0.5 * gm(s_tgt_plate_xy);
-    const auto* wLog = new GeoLogVol(std::string(kBase) + "/target/W_plate",
-                                     new GeoBox(halfXY, halfXY, 0.5 * gm(s_tgt_w)), tungsten);
-    const auto* siXLog = new GeoLogVol(std::string(kBase) + "/target/Si_X",
-                                       new GeoBox(halfXY, halfXY, 0.5 * gm(s_tgt_si)), silicon);
-    const auto* siYLog = new GeoLogVol(std::string(kBase) + "/target/Si_Y",
-                                       new GeoBox(halfXY, halfXY, 0.5 * gm(s_tgt_si)), silicon);
-    const auto* timingLog =
-        new GeoLogVol(std::string(kBase) + "/target/Timing_Si",
-                      new GeoBox(halfXY, halfXY, 0.5 * gm(s_tgt_timing_si)), silicon);
+    const auto wLog = make_intrusive<GeoLogVol>(
+        std::string(kBase) + "/target/W_plate",
+        make_intrusive<GeoBox>(halfXY, halfXY, 0.5 * gm(s_tgt_w)), tungsten);
+    const auto siXLog = make_intrusive<GeoLogVol>(
+        std::string(kBase) + "/target/Si_X",
+        make_intrusive<GeoBox>(halfXY, halfXY, 0.5 * gm(s_tgt_si)), silicon);
+    const auto siYLog = make_intrusive<GeoLogVol>(
+        std::string(kBase) + "/target/Si_Y",
+        make_intrusive<GeoBox>(halfXY, halfXY, 0.5 * gm(s_tgt_si)), silicon);
+    const auto timingLog = make_intrusive<GeoLogVol>(
+        std::string(kBase) + "/target/Timing_Si",
+        make_intrusive<GeoBox>(halfXY, halfXY, 0.5 * gm(s_tgt_timing_si)), silicon);
 
     LengthMm z = zStart;
     int timingId = 0;
@@ -256,14 +263,15 @@ void buildTarget(GeoVPhysVol* mother, const GeoMaterial* tungsten, const GeoMate
 /// Build the medium-granularity calorimeter: 10 layers of a tungsten plate
 /// followed by a silicon station, placed directly in the container
 /// starting at @p zStart.
-void buildMGC(GeoVPhysVol* mother, const GeoMaterial* tungsten, const GeoMaterial* silicon,
-              LengthMm zStart) {
+void buildMGC(GeoVPhysVol& mother, const GeoIntrusivePtr<const GeoMaterial>& tungsten,
+              const GeoIntrusivePtr<const GeoMaterial>& silicon, LengthMm zStart) {
     const double halfXY = 0.5 * gm(s_mgc_plate_xy);
-    const auto* wLog = new GeoLogVol(std::string(kBase) + "/mgc/W_plate",
-                                     new GeoBox(halfXY, halfXY, 0.5 * gm(s_mgc_w)), tungsten);
-    const auto* siStationLog =
-        new GeoLogVol(std::string(kBase) + "/mgc/Si_Station",
-                      new GeoBox(halfXY, halfXY, 0.5 * gm(s_mgc_si)), silicon);
+    const auto wLog = make_intrusive<GeoLogVol>(
+        std::string(kBase) + "/mgc/W_plate",
+        make_intrusive<GeoBox>(halfXY, halfXY, 0.5 * gm(s_mgc_w)), tungsten);
+    const auto siStationLog = make_intrusive<GeoLogVol>(
+        std::string(kBase) + "/mgc/Si_Station",
+        make_intrusive<GeoBox>(halfXY, halfXY, 0.5 * gm(s_mgc_si)), silicon);
 
     LengthMm z = zStart;
     for (int l = 0; l < s_mgc_n_layers; ++l) {
@@ -288,20 +296,23 @@ void buildMGC(GeoVPhysVol* mother, const GeoMaterial* tungsten, const GeoMateria
 /// per filled envelope, so the fibres then exist once per section and
 /// orientation in Geant4 too, rather than once per plane. The fibres are named
 /// `{sTag}/FibreX` (or `FibreY`); the layer comes from the envelope's placement.
-GeoPhysVol* makeFibrePlane(const GeoLogVol* envLog, const GeoPhysVol* fibrePhys, bool isX,
-                           LengthMm section_XY, const std::string& sTag) {
+GeoIntrusivePtr<GeoPhysVol> makeFibrePlane(const GeoIntrusivePtr<const GeoLogVol>& envLog,
+                                           const GeoIntrusivePtr<const GeoPhysVol>& fibrePhys,
+                                           bool isX, LengthMm section_XY, const std::string& sTag) {
     const LengthMm r = 0.5 * s_hcal_fibre_diameter;
     const LengthMm d = s_hcal_fibre_diameter;
     const LengthMm halfXY = 0.5 * section_XY;
     const LengthMm envHalfZ = s_hcal_fibre_sublayers * r;  // 0.25 mm
 
     const std::string fibreName = sTag + (isX ? "/FibreX" : "/FibreY");
-    auto* envPhys = new GeoPhysVol(envLog);
+    const auto envPhys = make_intrusive<GeoPhysVol>(envLog);
 
     // Tube axis is Z; rotate it to lie along X (X plane) or Y (Y plane).
+    // NOLINTBEGIN(cppcoreguidelines-slicing): the GeoTrf subclasses add no data, only a vtable
     const GeoTrf::Transform3D rot =
         isX ? GeoTrf::Transform3D(GeoTrf::RotateY3D(gm(-90.0 * units::deg)))  // Z → X
             : GeoTrf::Transform3D(GeoTrf::RotateX3D(gm(90.0 * units::deg)));  // Z → Y
+    // NOLINTEND(cppcoreguidelines-slicing)
 
     const int nFibres = static_cast<int>(units::ratio(2.0 * halfXY / d));
 
@@ -314,9 +325,11 @@ GeoPhysVol* makeFibrePlane(const GeoLogVol* envLog, const GeoPhysVol* fibrePhys,
     // so the fibre positions convert to GeoModel units up front.
     // GeoSerialIdentifier reproduces the original continuous channel numbering
     // (sub-layer 1 continues after sub-layer 0).
+    // NOLINTBEGIN(cppcoreguidelines-slicing): the GeoTrf subclasses add no data, only a vtable
     const GeoTrf::Transform3D unitStep =
         isX ? GeoTrf::Transform3D(GeoTrf::Translate3D(0.0, gm(1.0 * mm), 0.0))
             : GeoTrf::Transform3D(GeoTrf::Translate3D(gm(1.0 * mm), 0.0, 0.0));
+    // NOLINTEND(cppcoreguidelines-slicing)
 
     for (int sub = 0; sub < s_hcal_fibre_sublayers; ++sub) {
         const LengthMm localZ = -envHalfZ + r + sub * d;
@@ -326,38 +339,41 @@ GeoPhysVol* makeFibrePlane(const GeoLogVol* envLog, const GeoPhysVol* fibrePhys,
         const GeoGenfun::Variable i;
         GeoGenfun::GENFUNCTION pos = start + gm(d) * i;  // fibre centre along measuring axis
         GeoXF::TRANSFUNCTION fibreXF =
+            // NOLINTNEXTLINE(cppcoreguidelines-slicing): Translate3D adds only a vtable
             GeoTrf::Transform3D(GeoTrf::Translate3D(0.0, 0.0, gm(localZ))) *
             GeoXF::Pow(unitStep, pos) * rot;
 
-        envPhys->add(new GeoNameTag(fibreName));
-        envPhys->add(new GeoSerialIdentifier(sub * nFibres));
-        envPhys->add(new GeoSerialTransformer(fibrePhys, &fibreXF, nFibres));
+        envPhys->add(make_intrusive<GeoNameTag>(fibreName));
+        envPhys->add(make_intrusive<GeoSerialIdentifier>(sub * nFibres));
+        envPhys->add(make_intrusive<GeoSerialTransformer>(fibrePhys, &fibreXF, nFibres));
     }
     return envPhys;
 }
 
 /// Place a fibre plane built by makeFibrePlane() in @p mother as
 /// `{lTag}/FibreX` (or `FibreY`), with its upstream face at @p zFront.
-void placeFibrePlane(GeoVPhysVol* mother, GeoPhysVol* plane, bool isX, LengthMm zFront,
-                     const std::string& lTag) {
+void placeFibrePlane(GeoVPhysVol& mother, const GeoIntrusivePtr<GeoPhysVol>& plane, bool isX,
+                     LengthMm zFront, const std::string& lTag) {
     const LengthMm envHalfZ = s_hcal_fibre_sublayers * 0.5 * s_hcal_fibre_diameter;
-    mother->add(new GeoNameTag(lTag + (isX ? "/FibreX" : "/FibreY")));
-    mother->add(new GeoTransform(GeoTrf::Translate3D(0.0, 0.0, gm(zFront + envHalfZ))));
-    mother->add(plane);
+    mother.add(make_intrusive<GeoNameTag>(lTag + (isX ? "/FibreX" : "/FibreY")));
+    mother.add(make_intrusive<GeoTransform>(GeoTrf::Translate3D(0.0, 0.0, gm(zFront + envHalfZ))));
+    mother.add(plane);
 }
 
 /// Build the HCAL: three transverse sections of 14 layers each, every layer an
 /// iron absorber, an X and a Y scintillating-fibre plane (individual fibres in
 /// two staggered sub-layers), and a polystyrene tile grid, starting at
 /// @p zStart.
-void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* iron,
-               const GeoMaterial* polystyrene, const GeoMaterial* steel, LengthMm zStart) {
+void buildHCal(GeoVPhysVol& mother, const GeoIntrusivePtr<const GeoMaterial>& air,
+               const GeoIntrusivePtr<const GeoMaterial>& iron,
+               const GeoIntrusivePtr<const GeoMaterial>& polystyrene,
+               const GeoIntrusivePtr<const GeoMaterial>& steel, LengthMm zStart) {
     // Tile shape is section-independent → one shared log volume.
-    const auto* tileLog =
-        new GeoLogVol(std::string(kBase) + "/hcal/tile",
-                      new GeoBox(0.5 * gm(s_hcal_tile_xy), 0.5 * gm(s_hcal_tile_xy),
-                                 0.5 * gm(s_hcal_tile_thickness)),
-                      polystyrene);
+    const auto tileLog = make_intrusive<GeoLogVol>(
+        std::string(kBase) + "/hcal/tile",
+        make_intrusive<GeoBox>(0.5 * gm(s_hcal_tile_xy), 0.5 * gm(s_hcal_tile_xy),
+                               0.5 * gm(s_hcal_tile_thickness)),
+        polystyrene);
 
     const LengthMm r = 0.5 * s_hcal_fibre_diameter;
     const LengthMm envHalfZ = s_hcal_fibre_sublayers * r;
@@ -382,22 +398,23 @@ void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* i
         const std::string sTag = std::string(kBase) + "/hcal/S" + std::to_string(s);
 
         // Per-section shared log volumes (reused across all 14 layers).
-        const auto* ironLog = new GeoLogVol(
-            sTag + "/Fe", new GeoBox(iron_halfX, halfXY, 0.5 * gm(s_hcal_iron)), iron);
-        const GeoLogVol* steelLog = nullptr;
+        const auto ironLog = make_intrusive<GeoLogVol>(
+            sTag + "/Fe", make_intrusive<GeoBox>(iron_halfX, halfXY, 0.5 * gm(s_hcal_iron)), iron);
+        GeoIntrusivePtr<const GeoLogVol> steelLog;
         if (steel_section_X > 0.0 * mm) {
-            steelLog = new GeoLogVol(sTag + "/steel_support",
-                                     new GeoBox(steel_halfX, halfXY, 0.5 * gm(s_hcal_iron)), steel);
+            steelLog = make_intrusive<GeoLogVol>(
+                sTag + "/steel_support",
+                make_intrusive<GeoBox>(steel_halfX, halfXY, 0.5 * gm(s_hcal_iron)), steel);
         }
-        auto const* fibreEnvLog =
-            new GeoLogVol(sTag + "/Fibre_ENV", new GeoBox(envHalfXY, envHalfXY, gm(envHalfZ)), air);
-        const auto* fibreLog =
-            new GeoLogVol(sTag + "/fibre", new GeoTube(0.0, gm(r), halfXY), polystyrene);
+        const auto fibreEnvLog = make_intrusive<GeoLogVol>(
+            sTag + "/Fibre_ENV", make_intrusive<GeoBox>(envHalfXY, envHalfXY, gm(envHalfZ)), air);
+        const auto fibreLog = make_intrusive<GeoLogVol>(
+            sTag + "/fibre", make_intrusive<GeoTube>(0.0, gm(r), halfXY), polystyrene);
         // One shared fibre physical volume placed by every plane in this section.
-        auto* fibrePhys = new GeoPhysVol(fibreLog);
+        const auto fibrePhys = make_intrusive<GeoPhysVol>(fibreLog);
         // One filled plane per orientation, placed in every layer of this section.
-        auto* planeX = makeFibrePlane(fibreEnvLog, fibrePhys, /*isX=*/true, section_XY, sTag);
-        auto* planeY = makeFibrePlane(fibreEnvLog, fibrePhys, /*isX=*/false, section_XY, sTag);
+        const auto planeX = makeFibrePlane(fibreEnvLog, fibrePhys, /*isX=*/true, section_XY, sTag);
+        const auto planeY = makeFibrePlane(fibreEnvLog, fibrePhys, /*isX=*/false, section_XY, sTag);
 
         const int nTiles = static_cast<int>(std::lround(units::ratio(section_XY / s_hcal_tile_xy)));
         const LengthMm tileHalf = 0.5 * s_hcal_tile_xy;
@@ -406,7 +423,7 @@ void buildHCal(GeoVPhysVol* mother, const GeoMaterial* air, const GeoMaterial* i
             const std::string lTag = sTag + "_L" + std::to_string(l);
 
             placeChild(mother, ironLog, lTag + "/Fe", l, 0.0 * mm, 0.0 * mm, z + 0.5 * s_hcal_iron);
-            if (steelLog != nullptr) {
+            if (steelLog) {
                 placeChild(mother, steelLog, lTag + "/steel_support", 2 * l,
                            -0.5 * (iron_section_X + steel_section_X), 0.0 * mm,
                            z + 0.5 * s_hcal_iron);
@@ -442,31 +459,31 @@ NeutrinoDetectorFactory::NeutrinoDetectorFactory(Materials& materials) : m_mater
 
 /// Resolve materials, create the air container, lay out the veto, target, MGC and
 /// HCAL in beam order (flush with the downstream end), and return it.
-GeoPhysVol* NeutrinoDetectorFactory::build() {
-    const GeoMaterial* air = m_materials.requireMaterial("Air");
-    const GeoMaterial* tungsten = m_materials.requireMaterial("Tungsten");
-    const GeoMaterial* silicon = m_materials.requireMaterial("Silicon");
-    const GeoMaterial* iron = m_materials.requireMaterial("Iron");
-    const GeoMaterial* steel = m_materials.requireMaterial("Steel316L");
-    const GeoMaterial* polystyrene = m_materials.requireMaterial("Polystyrene");
-    const GeoMaterial* pvt = m_materials.requireMaterial("PVT");
+GeoIntrusivePtr<GeoPhysVol> NeutrinoDetectorFactory::build() {
+    const auto air = m_materials.requireMaterial("Air");
+    const auto tungsten = m_materials.requireMaterial("Tungsten");
+    const auto silicon = m_materials.requireMaterial("Silicon");
+    const auto iron = m_materials.requireMaterial("Iron");
+    const auto steel = m_materials.requireMaterial("Steel316L");
+    const auto polystyrene = m_materials.requireMaterial("Polystyrene");
+    const auto pvt = m_materials.requireMaterial("PVT");
 
     // The container is the union of its sections, one box per sub-detector.
-    const GeoShape* container = nullptr;
+    GeoIntrusivePtr<const GeoShape> container;
     for (const Section& section : k_sections) {
-        auto const* box = new GeoBox(gm(section.halfX), gm(section.halfY),
-                                     gm(0.5 * (section.zEnd - section.zStart)));
+        const auto box = make_intrusive<GeoBox>(gm(section.halfX), gm(section.halfY),
+                                                gm(0.5 * (section.zEnd - section.zStart)));
         const GeoShape& placed =
             *box << GeoTrf::Translate3D(0.0, 0.0, gm(0.5 * (section.zStart + section.zEnd)));
-        container = container == nullptr ? &placed : &container->add(placed);
+        container = GeoIntrusivePtr<const GeoShape>{container ? &container->add(placed) : &placed};
     }
-    const auto* containerLog = new GeoLogVol(kBase, container, air);
-    auto* containerPhys = new GeoPhysVol(containerLog);
+    const auto containerLog = make_intrusive<GeoLogVol>(kBase, container, air);
+    const auto containerPhys = make_intrusive<GeoPhysVol>(containerLog);
 
-    buildVeto(containerPhys, pvt, s_veto_downstream_face);
-    buildTarget(containerPhys, tungsten, silicon, s_tgt_start);
-    buildMGC(containerPhys, tungsten, silicon, s_mgc_start);
-    buildHCal(containerPhys, air, iron, polystyrene, steel, s_hcal_start);
+    buildVeto(*containerPhys, pvt, s_veto_downstream_face);
+    buildTarget(*containerPhys, tungsten, silicon, s_tgt_start);
+    buildMGC(*containerPhys, tungsten, silicon, s_mgc_start);
+    buildHCal(*containerPhys, air, iron, polystyrene, steel, s_hcal_start);
 
     return containerPhys;
 }

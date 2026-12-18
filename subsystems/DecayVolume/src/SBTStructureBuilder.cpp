@@ -30,6 +30,7 @@
 
 #include <GeoModelKernel/GeoBox.h>
 #include <GeoModelKernel/GeoDefinitions.h>
+#include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
 #include <GeoModelKernel/GeoMaterial.h>
 #include <GeoModelKernel/GeoNameTag.h>
@@ -55,20 +56,21 @@ namespace {
 constexpr double s_beam_end_standoff_mm = 12.0;
 
 // placeBox — add a single GeoBox as a physical-volume child of `parent`.
-void placeBox(GeoVPhysVol* parent, const GeoMaterial* mat, const std::string& name, double hx,
-              double hy, double hz, const GeoTrf::Transform3D& trf) {
-    const auto* shape = new GeoBox(hx, hy, hz);
-    const auto* lv = new GeoLogVol(name, shape, mat);
-    auto* pv = new GeoPhysVol(lv);
-    parent->add(new GeoNameTag(name));
-    parent->add(new GeoTransform(trf));
-    parent->add(pv);
+void placeBox(GeoVPhysVol& parent, const GeoIntrusivePtr<const GeoMaterial>& mat,
+              const std::string& name, double hx, double hy, double hz,
+              const GeoTrf::Transform3D& trf) {
+    const auto shape = make_intrusive<GeoBox>(hx, hy, hz);
+    const auto lv = make_intrusive<GeoLogVol>(name, shape, mat);
+    const auto pv = make_intrusive<GeoPhysVol>(lv);
+    parent.add(make_intrusive<GeoNameTag>(name));
+    parent.add(make_intrusive<GeoTransform>(trf));
+    parent.add(pv);
 }
 
 // placeHBeamAlongY — H-beam whose long axis runs along global Y (vertical
 // columns). Flanges face ±X (web in XZ plane); beam height runs along Z.
-void placeHBeamAlongY(GeoVPhysVol* parent, const GeoMaterial* mat, const std::string& name,
-                      double xc, double yc, double zc, double halfLen,
+void placeHBeamAlongY(GeoVPhysVol& parent, const GeoIntrusivePtr<const GeoMaterial>& mat,
+                      const std::string& name, double xc, double yc, double zc, double halfLen,
                       const sbt::SBTParams& params) {
     const double hBeamW = gm(params.hbeamFlangeWidth);
     const double hBeamTf = gm(params.hbeamFlangeThickness);
@@ -89,8 +91,8 @@ void placeHBeamAlongY(GeoVPhysVol* parent, const GeoMaterial* mat, const std::st
 
 // placeHBeamAlongX — H-beam whose long axis runs along global X (top/bottom
 // cross-beams). Flanges face ±Y (height along Y), web stands vertically.
-void placeHBeamAlongX(GeoVPhysVol* parent, const GeoMaterial* mat, const std::string& name,
-                      double xc, double yc, double zc, double halfLen,
+void placeHBeamAlongX(GeoVPhysVol& parent, const GeoIntrusivePtr<const GeoMaterial>& mat,
+                      const std::string& name, double xc, double yc, double zc, double halfLen,
                       const sbt::SBTParams& params) {
     const double hBeamW = gm(params.hbeamFlangeWidth);
     const double hBeamTf = gm(params.hbeamFlangeThickness);
@@ -113,9 +115,11 @@ void placeHBeamAlongX(GeoVPhysVol* parent, const GeoMaterial* mat, const std::st
 // facing ±X. Builds the orthonormal frame R = [b | n | d] (columns) with
 // local Z -> beam axis d, local Y -> n (height direction perpendicular to d
 // and X), local X -> b, then places three boxes (flanges + web) rotated by R.
-void placeHBeamInclined(GeoVPhysVol* parent, const GeoMaterial* mat, const std::string& name,
-                        double x0, double y0, double z0, double x1, double y1, double z1,
-                        const sbt::SBTParams& params) {
+// Ported verbatim from the standalone builder; splitting it is out of scope here.
+// NOLINTNEXTLINE(readability-function-size)
+void placeHBeamInclined(GeoVPhysVol& parent, const GeoIntrusivePtr<const GeoMaterial>& mat,
+                        const std::string& name, double x0, double y0, double z0, double x1,
+                        double y1, double z1, const sbt::SBTParams& params) {
     const double hBeamW = gm(params.hbeamFlangeWidth);
     const double hBeamTf = gm(params.hbeamFlangeThickness);
     const double hBeamTw = gm(params.hbeamWebThickness);
@@ -136,9 +140,9 @@ void placeHBeamInclined(GeoVPhysVol* parent, const GeoMaterial* mat, const std::
     const double uz = dz / L;
 
     // "Height" direction of the H cross-section: flanges face ±X.
-    double nx;
-    double ny;
-    double nz;
+    double nx = 0.0;
+    double ny = 0.0;
+    double nz = 0.0;
     {
         nx = 0.0;
         ny = -uz;
@@ -182,12 +186,12 @@ void placeHBeamInclined(GeoVPhysVol* parent, const GeoMaterial* mat, const std::
         const double pz = zcm + (nz * localDY);
         const GeoTrf::Transform3D trf =
             GeoTrf::Translate3D(px, py, pz) * GeoTrf::Transform3D(rotMat);
-        const auto* shape = new GeoBox(hxp, hyp, halfLen);
-        const auto* lv = new GeoLogVol(pname, shape, mat);
-        auto* pv = new GeoPhysVol(lv);
-        parent->add(new GeoNameTag(pname));
-        parent->add(new GeoTransform(trf));
-        parent->add(pv);
+        const auto shape = make_intrusive<GeoBox>(hxp, hyp, halfLen);
+        const auto lv = make_intrusive<GeoLogVol>(pname, shape, mat);
+        const auto pv = make_intrusive<GeoPhysVol>(lv);
+        parent.add(make_intrusive<GeoNameTag>(pname));
+        parent.add(make_intrusive<GeoTransform>(trf));
+        parent.add(pv);
     };
 
     placePiece(name + "_TF", hx_flange, hy_flange, +yOffset);
@@ -197,7 +201,10 @@ void placeHBeamInclined(GeoVPhysVol* parent, const GeoMaterial* mat, const std::
 
 }  // namespace
 
-void SBTStructureBuilder::build(GeoVPhysVol* mother, const GeoMaterial* steel,
+// Ported verbatim from the standalone builder; splitting it is out of scope here.
+// NOLINTNEXTLINE(readability-function-size)
+void SBTStructureBuilder::build(GeoVPhysVol& mother,
+                                const GeoIntrusivePtr<const GeoMaterial>& steel,
                                 const std::string& tag, const sbt::SBTParams& params) {
     if (!sbt::isWellFormed(params)) {
         throw std::invalid_argument("SBTStructureBuilder: malformed SBTParams");
@@ -253,8 +260,8 @@ void SBTStructureBuilder::build(GeoVPhysVol* mother, const GeoMaterial* steel,
     }};
 
     for (int ci = 0; ci < 4; ++ci) {
-        const double sx = corners[ci].first;
-        const double sy = corners[ci].second;
+        const double sx = corners.at(ci).first;
+        const double sy = corners.at(ci).second;
 
         const double cbShift = sy * 0.5 * hBeamTf;  // outward Tf/2 shift
         const double cbEndGap = (0.5 * hBeamH) + s_beam_end_standoff_mm;
@@ -356,21 +363,21 @@ void SBTStructureBuilder::build(GeoVPhysVol* mother, const GeoMaterial* steel,
 
                 // TF (outside sensor Y range, no clash)
                 {
-                    const auto* sh = new GeoBox(hxF, hyF, halfLen);
-                    const auto* lv = new GeoLogVol(bname + "_TF", sh, steel);
-                    auto* pv = new GeoPhysVol(lv);
-                    mother->add(new GeoNameTag(bname + "_TF"));
-                    mother->add(new GeoTransform(makeTrf(+yOff)));
-                    mother->add(pv);
+                    const auto sh = make_intrusive<GeoBox>(hxF, hyF, halfLen);
+                    const auto lv = make_intrusive<GeoLogVol>(bname + "_TF", sh, steel);
+                    const auto pv = make_intrusive<GeoPhysVol>(lv);
+                    mother.add(make_intrusive<GeoNameTag>(bname + "_TF"));
+                    mother.add(make_intrusive<GeoTransform>(makeTrf(+yOff)));
+                    mother.add(pv);
                 }
                 // BF (outside sensor after centroid shift, no clash)
                 {
-                    const auto* sh = new GeoBox(hxF, hyF, halfLen);
-                    const auto* lv = new GeoLogVol(bname + "_BF", sh, steel);
-                    auto* pv = new GeoPhysVol(lv);
-                    mother->add(new GeoNameTag(bname + "_BF"));
-                    mother->add(new GeoTransform(makeTrf(-yOff)));
-                    mother->add(pv);
+                    const auto sh = make_intrusive<GeoBox>(hxF, hyF, halfLen);
+                    const auto lv = make_intrusive<GeoLogVol>(bname + "_BF", sh, steel);
+                    const auto pv = make_intrusive<GeoPhysVol>(lv);
+                    mother.add(make_intrusive<GeoNameTag>(bname + "_BF"));
+                    mother.add(make_intrusive<GeoTransform>(makeTrf(-yOff)));
+                    mother.add(pv);
                 }
             };
 

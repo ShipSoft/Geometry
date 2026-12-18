@@ -1,6 +1,7 @@
 build/
 build-coverage/
 coverage/
+build-asan/
 install/
 *.db
 *.gdml
