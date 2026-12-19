@@ -46,10 +46,6 @@ class CalorimeterFactory {
 
    private:
     Materials& m_materials;
-
-    /** Place one NX×NY tiled stack of layers inside @p container. */
-    void buildStack(GeoPhysVol* container, int moduleX, int moduleY, double offsetX,
-                    double offsetY) const;
 };
 
 }  // namespace SHiP::geometry

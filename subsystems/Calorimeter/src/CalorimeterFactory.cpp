@@ -17,13 +17,181 @@
 #include <GeoModelKernel/GeoPhysVol.h>
 #include <GeoModelKernel/GeoTransform.h>
 
+#include <array>
+#include <cstddef>
 #include <format>
 #include <span>
 #include <string>
+#include <string_view>
 
 namespace SHiP::geometry {
 
 using units::gm;
+
+namespace {
+
+using calo::LayerCode;
+
+/// The calorimeter's materials. They are all resolved before any volume is
+/// built, so that a missing one cannot leave a half-built tree behind.
+struct CaloMaterials {
+    const GeoMaterial* air;
+    const GeoMaterial* aluminium;
+    const GeoMaterial* polystyrene;
+    const GeoMaterial* pvt;
+    const GeoMaterial* lead;
+    const GeoMaterial* iron;
+
+    explicit CaloMaterials(const Materials& materials)
+        : air(materials.requireMaterial("Air")),
+          aluminium(materials.requireMaterial("Aluminium")),
+          polystyrene(materials.requireMaterial("Polystyrene")),
+          pvt(materials.requireMaterial("PVT")),
+          lead(materials.requireMaterial("Lead")),
+          iron(materials.requireMaterial("Iron")) {}
+};
+
+/// A filled bar or HPL layer, built once and placed in every slot of its type
+/// in every module.
+struct SharedLayer {
+    std::string_view type;  ///< in volume names, e.g. "thin_ps_h" or "hpl_y"
+    GeoPhysVol* volume;
+};
+
+/// The shared layers, indexed by their layer code. The bar and HPL codes come
+/// first in LayerCode, so the table is filled in enum order.
+constexpr auto kSharedLayerCount = static_cast<std::size_t>(LayerCode::Absorber);
+static_assert(static_cast<int>(LayerCode::WidePVT_H) == 0 &&
+                  static_cast<int>(LayerCode::WidePVT_V) == 1 &&
+                  static_cast<int>(LayerCode::ThinPS_H) == 2 &&
+                  static_cast<int>(LayerCode::ThinPS_V) == 3 &&
+                  static_cast<int>(LayerCode::FibreHPL_Y) == 4 &&
+                  static_cast<int>(LayerCode::FibreHPL_X) == 5 &&
+                  static_cast<int>(LayerCode::AirGap) == 7,
+              "the shared-layer table follows the order of LayerCode");
+using SharedLayers = std::array<SharedLayer, kSharedLayerCount>;
+
+/**
+ * Places the layers of one module in the container, front to back, keeping
+ * the z cursor and the layer count. Layers are counted from 0 in each module;
+ * their copy numbers also encode the module, so they are unique across the
+ * calorimeter.
+ */
+class ModuleStack {
+   public:
+    /// One calorimeter section (ECAL or HCAL).
+    struct Section {
+        std::string_view prefix;  ///< "ecal" or "hcal"
+        std::span<const LayerCode> layerCodes;
+        GeoPhysVol* absorber;  ///< the section's plate, shared by all its slots
+        units::LengthMm absorberThickness;
+        bool numberAbsorbers;          ///< HCAL: name each plate by its index
+        bool incrementGlobalOnAirGap;  ///< ECAL: false, HCAL: true
+    };
+
+    ModuleStack(GeoPhysVol* container, const SharedLayers& shared, int moduleX, int moduleY,
+                double offsetX, double offsetY)
+        : m_container(container),
+          m_shared(&shared),
+          m_module(calo::moduleIndex(moduleX, moduleY)),
+          m_moduleTag(std::format("_MX{}Y{}", moduleX, moduleY)),
+          m_offsetX(offsetX),
+          m_offsetY(offsetY) {}
+
+    /// Leaves a gap of @p thickness before the next layer.
+    void skip(units::LengthMm thickness) { m_z += gm(thickness); }
+
+    void placeSection(const Section& sec);
+
+   private:
+    /// Places @p volume as the next layer, @p thickness deep.
+    void place(const std::string& name, GeoVPhysVol* volume, units::LengthMm thickness);
+
+    GeoPhysVol* m_container;
+    const SharedLayers* m_shared;
+    int m_module;
+    std::string m_moduleTag;
+    double m_offsetX;
+    double m_offsetY;
+    double m_z = -0.5 * gm(calo::kTotalStackZ);  // the stack is centred at z = 0
+    int m_layerId = 0;
+};
+
+void ModuleStack::place(const std::string& name, GeoVPhysVol* volume, units::LengthMm thickness) {
+    const double z = gm(thickness);
+    m_container->add(new GeoNameTag(name));
+    m_container->add(new GeoIdentifierTag(calo::layerCopyNumber(m_module, m_layerId++)));
+    m_container->add(new GeoTransform(GeoTrf::Translate3D(m_offsetX, m_offsetY, m_z + (0.5 * z))));
+    m_container->add(volume);
+    m_z += z;
+}
+
+void ModuleStack::placeSection(const Section& sec) {
+    using enum LayerCode;
+    int globalLayerIdx = 0;
+    int scintLayerIdx = 0;
+    int absorberIdx = 0;
+
+    for (const LayerCode code : sec.layerCodes) {
+        // The same thicknesses that kTotalStackZ and its checks are built from.
+        const auto thickness = calo::layerThickness(code, sec.absorberThickness);
+
+        if (code == AirGap) {
+            skip(thickness);
+            if (sec.incrementGlobalOnAirGap) {
+                ++globalLayerIdx;
+            }
+            continue;
+        }
+
+        const auto basePath = std::format("/SHiP/calorimeter/{}/gl{}", sec.prefix, globalLayerIdx);
+        if (code == Absorber) {
+            const auto name = sec.numberAbsorbers
+                                  ? std::format("{}_iron_{}{}", basePath, absorberIdx, m_moduleTag)
+                                  : std::format("{}_lead{}", basePath, m_moduleTag);
+            place(name, sec.absorber, thickness);
+            ++absorberIdx;
+            ++globalLayerIdx;
+            continue;
+        }
+
+        // Bar and HPL layers: the shared, filled volume for this type.
+        const auto& layer = m_shared->at(static_cast<std::size_t>(code));
+        place(std::format("{}_sl{}_{}{}", basePath, scintLayerIdx, layer.type, m_moduleTag),
+              layer.volume, thickness);
+        ++globalLayerIdx;
+        ++scintLayerIdx;
+    }
+}
+
+/// The absorber plates, each built once and placed in every absorber slot of
+/// its section in every module.
+struct SharedAbsorbers {
+    GeoPhysVol* lead;
+    GeoPhysVol* iron;
+};
+
+/// Places one module's ECAL and HCAL layers in @p container.
+void placeModule(GeoPhysVol* container, const SharedLayers& shared,
+                 const SharedAbsorbers& absorbers, int moduleX, int moduleY, double offsetX,
+                 double offsetY) {
+    ModuleStack stack(container, shared, moduleX, moduleY, offsetX, offsetY);
+    stack.placeSection({.prefix = "ecal",
+                        .layerCodes = calo::kEcalLayers,
+                        .absorber = absorbers.lead,
+                        .absorberThickness = calo::kLeadThickness,
+                        .numberAbsorbers = false,
+                        .incrementGlobalOnAirGap = false});
+    stack.skip(calo::kGapEcalHcal);
+    stack.placeSection({.prefix = "hcal",
+                        .layerCodes = calo::kHcalLayers,
+                        .absorber = absorbers.iron,
+                        .absorberThickness = calo::kIronThickness,
+                        .numberAbsorbers = true,
+                        .incrementGlobalOnAirGap = true});
+}
+
+}  // namespace
 
 // ── constructor ──────────────────────────────────────────────────────────────
 
@@ -32,238 +200,75 @@ CalorimeterFactory::CalorimeterFactory(Materials& materials) : m_materials(mater
 // ── build ────────────────────────────────────────────────────────────────────
 
 GeoPhysVol* CalorimeterFactory::build() {
-    const GeoMaterial* air = m_materials.requireMaterial("Air");
+    const CaloMaterials mats(m_materials);
 
     // Fixed-size container — must match the SHiP subsystem envelope so that
     // the geometry consistency tests and the overlap check pass.
     auto const* containerBox =
         new GeoBox(gm(calo::kContainerHalfX), gm(calo::kContainerHalfY), gm(calo::kContainerHalfZ));
-    const auto* containerLog = new GeoLogVol("/SHiP/calorimeter", containerBox, air);
+    const auto* containerLog = new GeoLogVol("/SHiP/calorimeter", containerBox, mats.air);
     auto* containerPhys = new GeoPhysVol(containerLog);
+
+    // Every layer of one type is identical, so each type is built once,
+    // filled, and placed in every slot of every module: the scintillator
+    // layers here, the absorber plates below.
+    const double plateXY = gm(calo::kPlateXY);
+    const double scintZ = gm(calo::kScintThickness);
+    const double wideW = gm(calo::kWidePVTBarPitch);
+    const double thinW = gm(calo::kThinPSBarPitch);
+
+    const auto* barEnvShape = new GeoBox(0.5 * plateXY, 0.5 * plateXY, 0.5 * scintZ);
+    const auto barLayer = [&](std::string_view type, const GeoMaterial* mat, double barX,
+                              double barY, units::LengthMm pitch, int nBars, BarAxis axis) {
+        const auto name = std::format("/SHiP/calorimeter/{}", type);
+        const auto* barLog =
+            new GeoLogVol(name, new GeoBox(0.5 * barX, 0.5 * barY, 0.5 * scintZ), mat);
+        const auto* envLog = new GeoLogVol(name + "_env", barEnvShape, mats.air);
+        return SharedLayer{.type = type,
+                           .volume = calo_bar::makeLayer(envLog, barLog, pitch, nBars, axis, type)};
+    };
+    const auto hplLayer = [&](std::string_view type, bool fibresAlongY) {
+        return SharedLayer{
+            .type = type,
+            .volume = calo_fibre_hp::makeLayer(mats.aluminium, mats.polystyrene, calo::kPlateXY,
+                                               calo::kHplThickness, calo::kFiberDiameter,
+                                               calo::kFiberCoreDiameter, fibresAlongY)};
+    };
+
+    // In LayerCode order, see kSharedLayerCount.
+    const SharedLayers shared{
+        barLayer("wide_pvt_h", mats.pvt, plateXY, wideW, calo::kWidePVTBarPitch,
+                 calo::kWidePVTBarCount, BarAxis::AlongY),
+        barLayer("wide_pvt_v", mats.pvt, wideW, plateXY, calo::kWidePVTBarPitch,
+                 calo::kWidePVTBarCount, BarAxis::AlongX),
+        barLayer("thin_ps_h", mats.polystyrene, plateXY, thinW, calo::kThinPSBarPitch,
+                 calo::kThinPSBarCount, BarAxis::AlongY),
+        barLayer("thin_ps_v", mats.polystyrene, thinW, plateXY, calo::kThinPSBarPitch,
+                 calo::kThinPSBarCount, BarAxis::AlongX),
+        hplLayer("hpl_y", true),
+        hplLayer("hpl_x", false),
+    };
+
+    const auto plate = [&](std::string_view name, const GeoMaterial* mat,
+                           units::LengthMm thickness) {
+        return new GeoPhysVol(
+            new GeoLogVol(std::format("/SHiP/calorimeter/{}", name),
+                          new GeoBox(0.5 * plateXY, 0.5 * plateXY, 0.5 * gm(thickness)), mat));
+    };
+    const SharedAbsorbers absorbers{.lead = plate("lead_plate", mats.lead, calo::kLeadThickness),
+                                    .iron = plate("iron_plate", mats.iron, calo::kIronThickness)};
 
     const double x0 = -0.5 * (calo::kModuleNX - 1) * gm(calo::kModulePitchX);
     const double y0 = -0.5 * (calo::kModuleNY - 1) * gm(calo::kModulePitchY);
 
     for (int iy = 0; iy < calo::kModuleNY; ++iy) {
         for (int ix = 0; ix < calo::kModuleNX; ++ix) {
-            buildStack(containerPhys, ix, iy, x0 + (ix * gm(calo::kModulePitchX)),
-                       y0 + (iy * gm(calo::kModulePitchY)));
+            placeModule(containerPhys, shared, absorbers, ix, iy,
+                        x0 + (ix * gm(calo::kModulePitchX)), y0 + (iy * gm(calo::kModulePitchY)));
         }
     }
 
     return containerPhys;
-}
-
-// ── buildStack ───────────────────────────────────────────────────────────────
-
-void CalorimeterFactory::buildStack(GeoPhysVol* container, int moduleX, int moduleY, double offsetX,
-                                    double offsetY) const {
-    using calo::LayerCode;
-
-    const GeoMaterial* leadMat = m_materials.requireMaterial("Lead");
-    const GeoMaterial* ironMat = m_materials.requireMaterial("Iron");
-    const GeoMaterial* pvtMat = m_materials.requireMaterial("PVT");
-    GeoMaterial* psMat = m_materials.requireMaterial("Polystyrene");
-    GeoMaterial* alMat = m_materials.requireMaterial("Aluminium");
-    GeoMaterial* airMat = m_materials.requireMaterial("Air");
-
-    const double plateXY = gm(calo::kPlateXY);
-    const double leadZ = gm(calo::kLeadThickness);
-    const double scintZ = gm(calo::kScintThickness);
-    const double hplZ = gm(calo::kHplThickness);
-    const double ironZ = gm(calo::kIronThickness);
-    const double airGapZ = gm(calo::kAirGap);
-
-    const double wideW = gm(calo::kWidePVTBarPitch);
-    const double thinW = gm(calo::kThinPSBarPitch);
-
-    const std::string moduleTag = std::format("_MX{}Y{}", moduleX, moduleY);
-
-    // Reusable LogVols — GeoModel shares them across GeoPhysVol instances
-    auto* leadLog = new GeoLogVol("/SHiP/calorimeter/lead_plate" + moduleTag,
-                                  new GeoBox(0.5 * plateXY, 0.5 * plateXY, 0.5 * leadZ), leadMat);
-    auto* ironLog = new GeoLogVol("/SHiP/calorimeter/iron_plate" + moduleTag,
-                                  new GeoBox(0.5 * plateXY, 0.5 * plateXY, 0.5 * ironZ), ironMat);
-    auto* wideHLog = new GeoLogVol("/SHiP/calorimeter/wide_pvt_h" + moduleTag,
-                                   new GeoBox(0.5 * plateXY, 0.5 * wideW, 0.5 * scintZ), pvtMat);
-    auto* wideVLog = new GeoLogVol("/SHiP/calorimeter/wide_pvt_v" + moduleTag,
-                                   new GeoBox(0.5 * wideW, 0.5 * plateXY, 0.5 * scintZ), pvtMat);
-    auto* thinHLog = new GeoLogVol("/SHiP/calorimeter/thin_ps_h" + moduleTag,
-                                   new GeoBox(0.5 * plateXY, 0.5 * thinW, 0.5 * scintZ), psMat);
-    auto* thinVLog = new GeoLogVol("/SHiP/calorimeter/thin_ps_v" + moduleTag,
-                                   new GeoBox(0.5 * thinW, 0.5 * plateXY, 0.5 * scintZ), psMat);
-
-    // z cursor: the layer stack is centred at z=0 in the container volume.
-    double zCursor = -0.5 * gm(calo::kTotalStackZ);
-
-    int layerId = 0;  // monotonic identifier used for GeoIdentifierTag
-
-    // Lambda: wrap a layer in a named air-box envelope inside the container
-    auto makeEnv = [&](const std::string& name, double halfZ, double zCenter) -> GeoPhysVol* {
-        const auto* envShape = new GeoBox(0.5 * plateXY, 0.5 * plateXY, halfZ);
-        const auto* envLog = new GeoLogVol(name + "_env", envShape, airMat);
-        auto* envPhys = new GeoPhysVol(envLog);
-        container->add(new GeoNameTag(name.c_str()));
-        container->add(new GeoIdentifierTag(layerId++));
-        container->add(new GeoTransform(GeoTrf::Translate3D(offsetX, offsetY, zCenter)));
-        container->add(envPhys);
-        return envPhys;
-    };
-
-    int iWideH = 0;
-    int iWideV = 0;
-    int iThinH = 0;
-    int iThinV = 0;
-    int iHPL = 0;
-
-    // Describes one calorimeter section (ECAL or HCAL)
-    struct SectionDescriptor {
-        std::string_view prefix;  // "ecal" or "hcal"
-        std::span<const LayerCode> layerCodes;
-        GeoLogVol* absorberLog;
-        double absorberHalfZ;
-        bool absorberNeedsEnvelope;    // ECAL lead: true, HCAL iron: false
-        bool incrementGlobalOnAirGap;  // ECAL: false, HCAL: true
-    };
-
-    const auto processSection = [&](const SectionDescriptor& sec) {
-        int globalLayerIdx = 0;
-        int scintLayerIdx = 0;
-        int absorberIdx = 0;
-
-        for (LayerCode code : sec.layerCodes) {
-            const auto basePath =
-                std::format("/SHiP/calorimeter/{}/gl{}", sec.prefix, globalLayerIdx);
-
-            switch (code) {
-                case LayerCode::Absorber: {
-                    if (sec.absorberNeedsEnvelope) {
-                        const auto volumeName = std::format("{}_lead{}", basePath, moduleTag);
-                        auto* env =
-                            makeEnv(volumeName, sec.absorberHalfZ, zCursor + sec.absorberHalfZ);
-                        env->add(new GeoNameTag(volumeName.c_str()));
-                        env->add(new GeoIdentifierTag(0));
-                        env->add(new GeoTransform(GeoTrf::Translate3D(0, 0, 0)));
-                        env->add(new GeoPhysVol(sec.absorberLog));
-                    } else {
-                        const auto volumeName =
-                            std::format("{}_iron_{}{}", basePath, absorberIdx, moduleTag);
-                        container->add(new GeoNameTag(volumeName.c_str()));
-                        container->add(new GeoIdentifierTag(layerId++));
-                        container->add(new GeoTransform(
-                            GeoTrf::Translate3D(offsetX, offsetY, zCursor + sec.absorberHalfZ)));
-                        container->add(new GeoPhysVol(sec.absorberLog));
-                    }
-                    zCursor += 2.0 * sec.absorberHalfZ;
-                    ++absorberIdx;
-                    ++globalLayerIdx;
-                    break;
-                }
-                case LayerCode::WidePVT_H: {
-                    const auto volumeName =
-                        std::format("{}_sl{}_wide_pvt_h{}", basePath, scintLayerIdx, moduleTag);
-                    auto* env = makeEnv(volumeName, 0.5 * scintZ, zCursor + (0.5 * scintZ));
-                    calo_bar::placeLayer(env, wideHLog, calo::kWidePVTBarPitch,
-                                         calo::kWidePVTBarCount, 0.0 * units::mm, volumeName,
-                                         iWideH, BarAxis::AlongY, moduleTag);
-                    zCursor += scintZ;
-                    ++iWideH;
-                    ++globalLayerIdx;
-                    ++scintLayerIdx;
-                    break;
-                }
-                case LayerCode::WidePVT_V: {
-                    const auto volumeName =
-                        std::format("{}_sl{}_wide_pvt_v{}", basePath, scintLayerIdx, moduleTag);
-                    auto* env = makeEnv(volumeName, 0.5 * scintZ, zCursor + (0.5 * scintZ));
-                    calo_bar::placeLayer(env, wideVLog, calo::kWidePVTBarPitch,
-                                         calo::kWidePVTBarCount, 0.0 * units::mm, volumeName,
-                                         iWideV, BarAxis::AlongX, moduleTag);
-                    zCursor += scintZ;
-                    ++iWideV;
-                    ++globalLayerIdx;
-                    ++scintLayerIdx;
-                    break;
-                }
-                case LayerCode::ThinPS_H: {
-                    const auto volumeName =
-                        std::format("{}_sl{}_thin_ps_h{}", basePath, scintLayerIdx, moduleTag);
-                    auto* env = makeEnv(volumeName, 0.5 * scintZ, zCursor + (0.5 * scintZ));
-                    calo_bar::placeLayer(env, thinHLog, calo::kThinPSBarPitch,
-                                         calo::kThinPSBarCount, 0.0 * units::mm, volumeName, iThinH,
-                                         BarAxis::AlongY, moduleTag);
-                    zCursor += scintZ;
-                    ++iThinH;
-                    ++globalLayerIdx;
-                    ++scintLayerIdx;
-                    break;
-                }
-                case LayerCode::ThinPS_V: {
-                    const auto volumeName =
-                        std::format("{}_sl{}_thin_ps_v{}", basePath, scintLayerIdx, moduleTag);
-                    auto* env = makeEnv(volumeName, 0.5 * scintZ, zCursor + (0.5 * scintZ));
-                    calo_bar::placeLayer(env, thinVLog, calo::kThinPSBarPitch,
-                                         calo::kThinPSBarCount, 0.0 * units::mm, volumeName, iThinV,
-                                         BarAxis::AlongX, moduleTag);
-                    zCursor += scintZ;
-                    ++iThinV;
-                    ++globalLayerIdx;
-                    ++scintLayerIdx;
-                    break;
-                }
-                case LayerCode::FibreHPL_Y: {
-                    const auto volumeName =
-                        std::format("{}_sl{}_hpl_y{}", basePath, scintLayerIdx, moduleTag);
-                    auto* env = makeEnv(volumeName, 0.5 * hplZ, zCursor + (0.5 * hplZ));
-                    calo_fibre_hp::buildLayer(env, alMat, psMat, volumeName, 0.0 * units::mm, iHPL,
-                                              calo::kPlateXY, calo::kHplThickness,
-                                              calo::kFiberDiameter, calo::kFiberCoreDiameter, true,
-                                              moduleTag);
-                    zCursor += hplZ;
-                    ++iHPL;
-                    ++globalLayerIdx;
-                    ++scintLayerIdx;
-                    break;
-                }
-                case LayerCode::FibreHPL_X: {
-                    const auto volumeName =
-                        std::format("{}_sl{}_hpl_x{}", basePath, scintLayerIdx, moduleTag);
-                    auto* env = makeEnv(volumeName, 0.5 * hplZ, zCursor + (0.5 * hplZ));
-                    calo_fibre_hp::buildLayer(env, alMat, psMat, volumeName, 0.0 * units::mm, iHPL,
-                                              calo::kPlateXY, calo::kHplThickness,
-                                              calo::kFiberDiameter, calo::kFiberCoreDiameter, false,
-                                              moduleTag);
-                    zCursor += hplZ;
-                    ++iHPL;
-                    ++globalLayerIdx;
-                    ++scintLayerIdx;
-                    break;
-                }
-                case LayerCode::AirGap:
-                    zCursor += airGapZ;
-                    if (sec.incrementGlobalOnAirGap) {
-                        ++globalLayerIdx;
-                    }
-                    break;
-            }
-        }
-    };
-
-    processSection({.prefix = "ecal",
-                    .layerCodes = calo::kEcalLayers,
-                    .absorberLog = leadLog,
-                    .absorberHalfZ = 0.5 * leadZ,
-                    .absorberNeedsEnvelope = true,
-                    .incrementGlobalOnAirGap = false});
-
-    zCursor += gm(calo::kGapEcalHcal);
-
-    processSection({.prefix = "hcal",
-                    .layerCodes = calo::kHcalLayers,
-                    .absorberLog = ironLog,
-                    .absorberHalfZ = 0.5 * ironZ,
-                    .absorberNeedsEnvelope = false,
-                    .incrementGlobalOnAirGap = true});
 }
 
 REGISTER_SUBSYSTEM(CalorimeterFactory)
