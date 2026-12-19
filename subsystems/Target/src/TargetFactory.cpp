@@ -4,19 +4,17 @@
 #include "SHiP/geometry/Target/TargetFactory.h"
 
 #include "SHiP/geometry/Materials.h"
+#include "SHiP/geometry/Placement.h"
 #include "SHiP/geometry/SubsystemRegistry.h"
 
 #include <GeoModelKernel/GeoBox.h>
 #include <GeoModelKernel/GeoDefinitions.h>
-#include <GeoModelKernel/GeoIdentifierTag.h>
 #include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
-#include <GeoModelKernel/GeoNameTag.h>
 #include <GeoModelKernel/GeoPcon.h>
 #include <GeoModelKernel/GeoPhysVol.h>
 #include <GeoModelKernel/GeoShapeShift.h>
 #include <GeoModelKernel/GeoShapeSubtraction.h>
-#include <GeoModelKernel/GeoTransform.h>
 #include <GeoModelKernel/GeoTube.h>
 #include <GeoModelKernel/GeoTubs.h>
 
@@ -37,38 +35,28 @@ GeoIntrusivePtr<GeoPhysVol> TargetFactory::build() {
         make_intrusive<GeoBox>(gm(s_vacuumBoxHalfX), gm(s_vacuumBoxHalfY), gm(s_vacuumBoxHalfZ));
     const auto vacuumBoxLog = make_intrusive<GeoLogVol>("/SHiP/target", vacuumBox, vacuum);
     const auto vacuumBoxPhys = make_intrusive<GeoPhysVol>(vacuumBoxLog);
+    // Children are numbered in placement order.
+    Placer placer{*vacuumBoxPhys};
 
     // Create and place proximity shielding
     const auto proximityShielding = createProximityShielding();
     const auto proxTrf = GeoTrf::Translate3D(0.0, gm(s_proxPosY), 0.0);
-    vacuumBoxPhys->add(make_intrusive<GeoNameTag>("/SHiP/target/proximity_shielding"));
-    vacuumBoxPhys->add(make_intrusive<GeoIdentifierTag>(0));
-    vacuumBoxPhys->add(make_intrusive<GeoTransform>(proxTrf));
-    vacuumBoxPhys->add(proximityShielding);
+    placer.place(proximityShielding, proxTrf);
 
     // Create and place top shielding
     const auto topShielding = createTopShielding();
     const auto topTrf = GeoTrf::Translate3D(0.0, gm(s_topShieldPosY), 0.0);
-    vacuumBoxPhys->add(make_intrusive<GeoNameTag>("/SHiP/target/top_shielding"));
-    vacuumBoxPhys->add(make_intrusive<GeoIdentifierTag>(1));
-    vacuumBoxPhys->add(make_intrusive<GeoTransform>(topTrf));
-    vacuumBoxPhys->add(topShielding);
+    placer.place(topShielding, topTrf);
 
     // Create and place bottom shielding
     const auto bottomShielding = createBottomShielding();
     const auto bottomTrf = GeoTrf::Translate3D(0.0, gm(s_bottomShieldPosY), 0.0);
-    vacuumBoxPhys->add(make_intrusive<GeoNameTag>("/SHiP/target/bottom_shielding"));
-    vacuumBoxPhys->add(make_intrusive<GeoIdentifierTag>(2));
-    vacuumBoxPhys->add(make_intrusive<GeoTransform>(bottomTrf));
-    vacuumBoxPhys->add(bottomShielding);
+    placer.place(bottomShielding, bottomTrf);
 
     // Create and place shielding pedestal
     const auto shieldingPedestal = createShieldingPedestal();
     const auto pedestalTrf = GeoTrf::Translate3D(0.0, gm(s_pedestalPosY), gm(s_pedestalPosZ));
-    vacuumBoxPhys->add(make_intrusive<GeoNameTag>("/SHiP/target/shielding_pedestal"));
-    vacuumBoxPhys->add(make_intrusive<GeoIdentifierTag>(3));
-    vacuumBoxPhys->add(make_intrusive<GeoTransform>(pedestalTrf));
-    vacuumBoxPhys->add(shieldingPedestal);
+    placer.place(shieldingPedestal, pedestalTrf);
 
     // Create and place HeVolume (contains disks, steel core, jacket, flanges
     // and rear endcap). The tube is centred on the target-frame He centre,
@@ -77,10 +65,7 @@ GeoIntrusivePtr<GeoPhysVol> TargetFactory::build() {
     const auto heVolume = createHeVolume();
     const auto heVolumeTrf =
         GeoTrf::Translate3D(0.0, gm(s_targetAreaPosY), gm(s_targetAreaPosZ + s_heCentreZ));
-    vacuumBoxPhys->add(make_intrusive<GeoNameTag>("/SHiP/target/he_volume"));
-    vacuumBoxPhys->add(make_intrusive<GeoIdentifierTag>(4));
-    vacuumBoxPhys->add(make_intrusive<GeoTransform>(heVolumeTrf));
-    vacuumBoxPhys->add(heVolume);
+    placer.place(heVolume, heVolumeTrf);
 
     // Upstream cover plate remainder outside the He container: rectangular
     // plate, asymmetric about the beam axis, with a central hole covering
@@ -94,15 +79,10 @@ GeoIntrusivePtr<GeoPhysVol> TargetFactory::build() {
     const auto coverHoleTrf = GeoTrf::Translate3D(0.0, gm(-s_coverPlateOffsetY), 0.0);
     const GeoIntrusivePtr<const GeoShape> coverShape{
         &coverBox->subtract((*coverHole) << coverHoleTrf)};
-    const auto coverLog =
-        make_intrusive<GeoLogVol>("/SHiP/target/cover_plate", coverShape, steel316L);
     const auto coverCentreZ = 0.5 * (s_heZMin + s_coverZMax);
     const auto coverTrf = GeoTrf::Translate3D(0.0, gm(s_targetAreaPosY + s_coverPlateOffsetY),
                                               gm(s_targetAreaPosZ + coverCentreZ));
-    vacuumBoxPhys->add(make_intrusive<GeoNameTag>("/SHiP/target/cover_plate"));
-    vacuumBoxPhys->add(make_intrusive<GeoIdentifierTag>(5));
-    vacuumBoxPhys->add(make_intrusive<GeoTransform>(coverTrf));
-    vacuumBoxPhys->add(make_intrusive<GeoPhysVol>(coverLog));
+    placer.place(makeVolume("/SHiP/target/cover_plate", coverShape, steel316L), coverTrf);
 
     return vacuumBoxPhys;
 }
@@ -127,9 +107,7 @@ GeoIntrusivePtr<GeoPhysVol> TargetFactory::createProximityShielding() {
     const auto holeTrf = GeoTrf::Translate3D(0.0, gm(s_proxHoleOffsetY), gm(s_proxHoleOffsetZ));
     const GeoIntrusivePtr<const GeoShape> proxShape{&shape1->subtract((*hole) << holeTrf)};
 
-    const auto proxLog =
-        make_intrusive<GeoLogVol>("/SHiP/target/proximity_shielding", proxShape, copper);
-    return make_intrusive<GeoPhysVol>(proxLog);
+    return makeVolume("/SHiP/target/proximity_shielding", proxShape, copper);
 }
 
 GeoIntrusivePtr<GeoPhysVol> TargetFactory::createTopShielding() {
@@ -137,8 +115,7 @@ GeoIntrusivePtr<GeoPhysVol> TargetFactory::createTopShielding() {
 
     const auto topBox =
         make_intrusive<GeoBox>(gm(s_topShieldHalfX), gm(s_topShieldHalfY), gm(s_topShieldHalfZ));
-    const auto topLog = make_intrusive<GeoLogVol>("/SHiP/target/top_shielding", topBox, copper);
-    return make_intrusive<GeoPhysVol>(topLog);
+    return makeVolume("/SHiP/target/top_shielding", topBox, copper);
 }
 
 GeoIntrusivePtr<GeoPhysVol> TargetFactory::createBottomShielding() {
@@ -146,9 +123,7 @@ GeoIntrusivePtr<GeoPhysVol> TargetFactory::createBottomShielding() {
 
     const auto bottomBox = make_intrusive<GeoBox>(gm(s_bottomShieldHalfX), gm(s_bottomShieldHalfY),
                                                   gm(s_bottomShieldHalfZ));
-    const auto bottomLog =
-        make_intrusive<GeoLogVol>("/SHiP/target/bottom_shielding", bottomBox, copper);
-    return make_intrusive<GeoPhysVol>(bottomLog);
+    return makeVolume("/SHiP/target/bottom_shielding", bottomBox, copper);
 }
 
 GeoIntrusivePtr<GeoPhysVol> TargetFactory::createShieldingPedestal() {
@@ -156,9 +131,7 @@ GeoIntrusivePtr<GeoPhysVol> TargetFactory::createShieldingPedestal() {
 
     const auto pedestalBox =
         make_intrusive<GeoBox>(gm(s_pedestalHalfX), gm(s_pedestalHalfY), gm(s_pedestalHalfZ));
-    const auto pedestalLog =
-        make_intrusive<GeoLogVol>("/SHiP/target/shielding_pedestal", pedestalBox, iron);
-    return make_intrusive<GeoPhysVol>(pedestalLog);
+    return makeVolume("/SHiP/target/shielding_pedestal", pedestalBox, iron);
 }
 
 GeoIntrusivePtr<const GeoShape> TargetFactory::createSteelCoreShape() {
@@ -218,14 +191,8 @@ GeoIntrusivePtr<GeoPhysVol> TargetFactory::createHeVolume() {
     const auto spanTrf = [](double z0, double z1) {
         return GeoTrf::Translate3D(0.0, 0.0, (0.5 * (z0 + z1)) - gm(s_heCentreZ));
     };
-    int nextId = 0;
-    const auto place = [&](const GeoIntrusivePtr<GeoPhysVol>& child, const std::string& name,
-                           const GeoTrf::Transform3D& trf) {
-        heVolumePhys->add(make_intrusive<GeoNameTag>(name));
-        heVolumePhys->add(make_intrusive<GeoIdentifierTag>(nextId++));
-        heVolumePhys->add(make_intrusive<GeoTransform>(trf));
-        heVolumePhys->add(child);
-    };
+    // Children are numbered in placement order.
+    Placer placer{*heVolumePhys};
 
     // Tungsten disks (no cladding); the last disk (rear block) is larger
     for (int i = 0; i < s_numDisks; ++i) {
@@ -234,75 +201,59 @@ GeoIntrusivePtr<GeoPhysVol> TargetFactory::createHeVolume() {
         const double radius = (i == s_numDisks - 1) ? gm(s_lastDiskRadius) : gm(s_diskRadius);
         const auto diskTube = make_intrusive<GeoTube>(0.0, radius, 0.5 * (z1 - z0));
         const std::string diskName = "/SHiP/target/core_" + std::to_string(i + 1);
-        const auto diskLog = make_intrusive<GeoLogVol>(diskName, diskTube, tungsten);
-        place(make_intrusive<GeoPhysVol>(diskLog), diskName, spanTrf(z0, z1));
+        placer.place(makeVolume(diskName, diskTube, tungsten), spanTrf(z0, z1));
     }
 
     // Steel core with the He grooves subtracted; the shape is defined in the
     // target frame, so shift it by the He centre only
-    const auto coreLog =
-        make_intrusive<GeoLogVol>("/SHiP/target/core_steel", createSteelCoreShape(), steel316L);
-    place(make_intrusive<GeoPhysVol>(coreLog), "/SHiP/target/core_steel",
-          GeoTrf::Translate3D(0.0, 0.0, -gm(s_heCentreZ)));
+    placer.place(makeVolume("/SHiP/target/core_steel", createSteelCoreShape(), steel316L),
+                 GeoTrf::Translate3D(0.0, 0.0, -gm(s_heCentreZ)));
 
     // Jacket tube and flanges
     const auto jacketTube = make_intrusive<GeoTube>(gm(s_jacketRmin), gm(s_jacketRmax),
                                                     0.5 * gm(s_jacketZMax - s_jacketZMin));
-    const auto jacketLog = make_intrusive<GeoLogVol>("/SHiP/target/jacket", jacketTube, steel316L);
-    place(make_intrusive<GeoPhysVol>(jacketLog), "/SHiP/target/jacket",
-          spanTrf(gm(s_jacketZMin), gm(s_jacketZMax)));
+    placer.place(makeVolume("/SHiP/target/jacket", jacketTube, steel316L),
+                 spanTrf(gm(s_jacketZMin), gm(s_jacketZMax)));
 
     const auto flangeFrontTube = make_intrusive<GeoTube>(
         gm(s_flangeFrontRmin), gm(s_jacketRmax), 0.5 * gm(s_jacketZMin - s_flangeFrontZMin));
-    const auto flangeFrontLog =
-        make_intrusive<GeoLogVol>("/SHiP/target/flange_front", flangeFrontTube, steel316L);
-    place(make_intrusive<GeoPhysVol>(flangeFrontLog), "/SHiP/target/flange_front",
-          spanTrf(gm(s_flangeFrontZMin), gm(s_jacketZMin)));
+    placer.place(makeVolume("/SHiP/target/flange_front", flangeFrontTube, steel316L),
+                 spanTrf(gm(s_flangeFrontZMin), gm(s_jacketZMin)));
 
     // Beam window and its nose ring closing the vessel upstream
     const auto windowTube =
         make_intrusive<GeoTube>(0.0, gm(s_windowRmax), 0.5 * gm(s_windowZMax - s_windowZMin));
-    const auto windowLog =
-        make_intrusive<GeoLogVol>("/SHiP/target/front_window", windowTube, steel316L);
-    place(make_intrusive<GeoPhysVol>(windowLog), "/SHiP/target/front_window",
-          spanTrf(gm(s_windowZMin), gm(s_windowZMax)));
+    placer.place(makeVolume("/SHiP/target/front_window", windowTube, steel316L),
+                 spanTrf(gm(s_windowZMin), gm(s_windowZMax)));
 
     const auto noseTube = make_intrusive<GeoTube>(gm(s_windowRmax), gm(s_flangeFrontRmin),
                                                   0.5 * gm(s_flangeFrontZMin - s_noseZMin));
-    const auto noseLog = make_intrusive<GeoLogVol>("/SHiP/target/front_nose", noseTube, steel316L);
-    place(make_intrusive<GeoPhysVol>(noseLog), "/SHiP/target/front_nose",
-          spanTrf(gm(s_noseZMin), gm(s_flangeFrontZMin)));
+    placer.place(makeVolume("/SHiP/target/front_nose", noseTube, steel316L),
+                 spanTrf(gm(s_noseZMin), gm(s_flangeFrontZMin)));
 
     // Cover plate bore rings (the part of the plate within the He container)
     const auto coverRing1Tube = make_intrusive<GeoTube>(gm(s_coverRing1Rmin), gm(s_heRadius),
                                                         0.5 * gm(s_flangeFrontZMin - s_heZMin));
-    const auto coverRing1Log =
-        make_intrusive<GeoLogVol>("/SHiP/target/cover_ring1", coverRing1Tube, steel316L);
-    place(make_intrusive<GeoPhysVol>(coverRing1Log), "/SHiP/target/cover_ring1",
-          spanTrf(gm(s_heZMin), gm(s_flangeFrontZMin)));
+    placer.place(makeVolume("/SHiP/target/cover_ring1", coverRing1Tube, steel316L),
+                 spanTrf(gm(s_heZMin), gm(s_flangeFrontZMin)));
 
     const auto coverRing2Tube = make_intrusive<GeoTube>(gm(s_coverRing2Rmin), gm(s_heRadius),
                                                         0.5 * gm(s_coverZMax - s_flangeFrontZMin));
-    const auto coverRing2Log =
-        make_intrusive<GeoLogVol>("/SHiP/target/cover_ring2", coverRing2Tube, steel316L);
-    place(make_intrusive<GeoPhysVol>(coverRing2Log), "/SHiP/target/cover_ring2",
-          spanTrf(gm(s_flangeFrontZMin), gm(s_coverZMax)));
+    placer.place(makeVolume("/SHiP/target/cover_ring2", coverRing2Tube, steel316L),
+                 spanTrf(gm(s_flangeFrontZMin), gm(s_coverZMax)));
 
     const auto flangeRearTube = make_intrusive<GeoTube>(gm(s_jacketRmax), gm(s_flangeRearRmax),
                                                         0.5 * gm(s_flangeRearZMax - s_jacketZMax));
-    const auto flangeRearLog =
-        make_intrusive<GeoLogVol>("/SHiP/target/flange_back", flangeRearTube, steel316L);
-    place(make_intrusive<GeoPhysVol>(flangeRearLog), "/SHiP/target/flange_back",
-          spanTrf(gm(s_jacketZMax), gm(s_flangeRearZMax)));
+    placer.place(makeVolume("/SHiP/target/flange_back", flangeRearTube, steel316L),
+                 spanTrf(gm(s_jacketZMax), gm(s_flangeRearZMax)));
 
     // Rear endcap as a single polycone in the target frame
     const auto endcapPcon = make_intrusive<GeoPcon>(gm(0.0 * deg), gm(360.0 * deg));
     for (const auto& plane : s_endcapPlanes) {
         endcapPcon->addPlane(gm(plane[0]), gm(plane[1]), gm(plane[2]));
     }
-    const auto endcapLog = make_intrusive<GeoLogVol>("/SHiP/target/endcap", endcapPcon, steel316L);
-    place(make_intrusive<GeoPhysVol>(endcapLog), "/SHiP/target/endcap",
-          GeoTrf::Translate3D(0.0, 0.0, -gm(s_heCentreZ)));
+    placer.place(makeVolume("/SHiP/target/endcap", endcapPcon, steel316L),
+                 GeoTrf::Translate3D(0.0, 0.0, -gm(s_heCentreZ)));
 
     return heVolumePhys;
 }
