@@ -55,7 +55,7 @@ milestone lands.)
 | [DecayVolume](subsystems/DecayVolume/README.md) | Implemented | Frustum: SBT steel structure + LAB sensors + helium centre |
 | [TimingDetector](subsystems/TimingDetector/README.md) | Complete | 330 scintillator bars |
 | [UpstreamTagger](subsystems/UpstreamTagger/README.md) | Simulation-ready | Segmented 4.4 × 6.4 m tile plane, 47000 polystyrene tiles (fine 20 mm + coarse 40 mm) |
-| [Trackers](subsystems/Trackers/README.md) | Complete | 4 stations, 4 stereo views each, 9600 straw tubes |
+| [Trackers](subsystems/Trackers/README.md) | Complete | 4 stations, 4 views each (y, u, v, y), 9728 straw tubes |
 | [Calorimeter](subsystems/Calorimeter/README.md) | Simulation-ready | ECAL + HCAL sampling layers (Pb/PVT/HPL + Fe/PVT) |
 
 ## Building
