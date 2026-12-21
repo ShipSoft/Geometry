@@ -98,6 +98,21 @@ add_test(
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
 )
 
+# A subsystem in its local frame is told apart from one placed in the world.
+add_test(
+    NAME GeometryIdentityStandalone
+    COMMAND
+        bash -c
+        "set -o pipefail
+    \"$<TARGET_FILE:build_geometry>\" --standalone Target -o ship_test_standalone.db &&
+    \"$<TARGET_FILE:validate_geometry>\" ship_test_standalone.db | tee validate_standalone.log &&
+    grep -qx 'configuration: standalone' validate_standalone.log &&
+    \"$<TARGET_FILE:build_geometry>\" Target -o ship_test_custom.db &&
+    \"$<TARGET_FILE:validate_geometry>\" ship_test_custom.db | tee validate_custom.log &&
+    grep -qx 'configuration: custom' validate_custom.log"
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+)
+
 # Overlap check: run gmclash (Geant4 CheckOverlaps) on the geometry that
 # BuildAndReadBack wrote, and compare its report with known_clashes.json. With
 # 100 random points per volume this takes a few minutes; skip it with
