@@ -4,18 +4,16 @@
 #include "SHiP/geometry/Magnet/MagnetFactory.h"
 
 #include "SHiP/geometry/Materials.h"
+#include "SHiP/geometry/Placement.h"
 #include "SHiP/geometry/SubsystemRegistry.h"
 
 #include <GeoModelKernel/GeoBox.h>
 #include <GeoModelKernel/GeoDefinitions.h>
-#include <GeoModelKernel/GeoIdentifierTag.h>
 #include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
-#include <GeoModelKernel/GeoNameTag.h>
 #include <GeoModelKernel/GeoPhysVol.h>
 #include <GeoModelKernel/GeoShape.h>
 #include <GeoModelKernel/GeoShapeSubtraction.h>
-#include <GeoModelKernel/GeoTransform.h>
 
 namespace SHiP::geometry {
 
@@ -33,26 +31,15 @@ GeoIntrusivePtr<GeoPhysVol> MagnetFactory::build() {
     const auto containerPhys = make_intrusive<GeoPhysVol>(containerLog);
 
     // Create and place yoke
-    const auto yoke = createYoke();
-    containerPhys->add(make_intrusive<GeoNameTag>("/SHiP/magnet/yoke"));
-    containerPhys->add(make_intrusive<GeoIdentifierTag>(0));
-    containerPhys->add(make_intrusive<GeoTransform>(GeoTrf::Transform3D::Identity()));
-    containerPhys->add(yoke);
+    // Children are numbered in placement order.
+    Placer placer{*containerPhys};
+    placer.place(createYoke(), "/SHiP/magnet/yoke", GeoTrf::Transform3D::Identity());
 
     // Create and place the two vertical coil packs
-    const auto coil1 = createCoil("/SHiP/magnet/coil_1");
-    containerPhys->add(make_intrusive<GeoNameTag>("/SHiP/magnet/coil_1"));
-    containerPhys->add(make_intrusive<GeoIdentifierTag>(1));
-    containerPhys->add(
-        make_intrusive<GeoTransform>(GeoTrf::Translate3D(gm(s_coilXOffset), 0.0, 0.0)));
-    containerPhys->add(coil1);
-
-    const auto coil2 = createCoil("/SHiP/magnet/coil_2");
-    containerPhys->add(make_intrusive<GeoNameTag>("/SHiP/magnet/coil_2"));
-    containerPhys->add(make_intrusive<GeoIdentifierTag>(2));
-    containerPhys->add(
-        make_intrusive<GeoTransform>(GeoTrf::Translate3D(gm(-s_coilXOffset), 0.0, 0.0)));
-    containerPhys->add(coil2);
+    placer.place(createCoil("/SHiP/magnet/coil_1"), "/SHiP/magnet/coil_1",
+                 GeoTrf::Translate3D(gm(s_coilXOffset), 0.0, 0.0));
+    placer.place(createCoil("/SHiP/magnet/coil_2"), "/SHiP/magnet/coil_2",
+                 GeoTrf::Translate3D(gm(-s_coilXOffset), 0.0, 0.0));
 
     return containerPhys;
 }
