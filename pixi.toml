@@ -163,7 +163,7 @@ git diff --unified=0 --diff-filter=d --merge-base origin/main -- '*.cpp' '*.hpp'
 ''', depends-on = ["build"] }
 
 [feature.lint.dependencies]
-prek = "*"
+prek = ">=0.5.11"
 # Capped at the newest Python gersemi 0.29.2 publishes wheels for. On a newer
 # Python, pixi builds gersemi from the sdist, which needs a Rust compiler.
 python = ">=3.11,<3.15"
@@ -184,11 +184,13 @@ lint = "prek run --all-files"
 # Install the git hooks and route them through `pixi run` so the conda-provided
 # hook tools are on PATH at commit time (required on NixOS, where the tools are
 # not runnable without pixi activation).
+# --git-dir makes prek write hook files. Otherwise it registers the hooks in the
+# git config if the git in this environment is 2.54 or later, and an older git
+# outside it ignores them.
 install-hooks = '''
-prek install --hook-type pre-commit --hook-type commit-msg
-hooks=$(git rev-parse --git-path hooks)
-sed -i 's#"$PREK" hook-impl#pixi run -e lint prek hook-impl#' "$hooks/pre-commit"
-sed -i 's#"$PREK" hook-impl#pixi run -e lint prek hook-impl#' "$hooks/commit-msg"
+prek install --hook-type pre-commit --hook-type commit-msg \
+  --hook-command 'pixi run -e lint prek' \
+  --git-dir "$(git rev-parse --git-common-dir)"
 '''
 
 # Test coverage: an instrumented Debug build in build-coverage/, the tests run
