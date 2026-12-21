@@ -9,8 +9,6 @@
 #include <GeoModelKernel/GeoMaterial.h>
 #include <GeoModelKernel/GeoPhysVol.h>
 
-namespace SHiP::geometry {
-
 /**
  * @brief Hadronic Pre-shower Layers (HPL) of scintillating fibres.
  *
@@ -18,7 +16,7 @@ namespace SHiP::geometry {
  * fibres (cladding + core). Fibres run along Y when @p fibresAlongY is true,
  * along X otherwise.
  */
-namespace calo_fibre_hp {
+namespace SHiP::geometry::calo_fibre_hp {
 
 /**
  * @brief Builds one casing with its fibres, to be placed any number of times.
@@ -36,6 +34,4 @@ GeoIntrusivePtr<GeoPhysVol> makeLayer(const GeoIntrusivePtr<const GeoMaterial>& 
                                       units::LengthMm fiberDiam, units::LengthMm fiberCoreDiam,
                                       bool fibresAlongY);
 
-}  // namespace calo_fibre_hp
-
-}  // namespace SHiP::geometry
+}  // namespace SHiP::geometry::calo_fibre_hp
