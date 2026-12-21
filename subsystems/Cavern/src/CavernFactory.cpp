@@ -4,20 +4,18 @@
 #include "SHiP/geometry/Cavern/CavernFactory.h"
 
 #include "SHiP/geometry/Materials.h"
+#include "SHiP/geometry/Placement.h"
 #include "SHiP/geometry/SubsystemRegistry.h"
 
 #include <GeoModelKernel/GeoBox.h>
 #include <GeoModelKernel/GeoDefinitions.h>
-#include <GeoModelKernel/GeoIdentifierTag.h>
 #include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
 #include <GeoModelKernel/GeoMaterial.h>
-#include <GeoModelKernel/GeoNameTag.h>
 #include <GeoModelKernel/GeoPhysVol.h>
 #include <GeoModelKernel/GeoShape.h>
 #include <GeoModelKernel/GeoShapeShift.h>
 #include <GeoModelKernel/GeoShapeSubtraction.h>
-#include <GeoModelKernel/GeoTransform.h>
 
 namespace SHiP::geometry {
 
@@ -76,10 +74,7 @@ GeoIntrusivePtr<GeoPhysVol> CavernFactory::build() {
 
     // Place cavern in world with name tag
     const auto cavernTrf = GeoTrf::Translate3D(0.0, 0.0, gm(s_cavernPosZ));
-    world->add(make_intrusive<GeoNameTag>("/SHiP/cavern"));
-    world->add(make_intrusive<GeoIdentifierTag>(0));
-    world->add(make_intrusive<GeoTransform>(cavernTrf));
-    world->add(cavern);
+    placeChild(*world, cavern, "/SHiP/cavern", 0, cavernTrf);
 
     return world;
 }
