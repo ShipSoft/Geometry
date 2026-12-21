@@ -8,6 +8,7 @@
 #include <sqlite3.h>
 #include <string>
 #include <string_view>
+#include <vector>
 
 class GeometryValidator {
    private:
@@ -63,12 +64,12 @@ class GeometryValidator {
     }
 
     /**
-     * Check that the tracker stations, if they are in the tree, were also
-     * published for ACTS. A .db written without passing a
+     * Check that the tracker stations in the tree were also published for
+     * ACTS. A selection of subsystems may hold only some of them. A .db written without passing a
      * SHiP::geometry::Publishers to the build and on to the writer has the
      * stations but not the table.
-     * Returns false if the table or any station key is missing, or if a
-     * query fails.
+     * Returns false if the table or the key of a station in the tree is
+     * missing, or if a query fails.
      */
     [[nodiscard]] bool checkPublishedVolumes() {
         std::cout << '\n' << "--- Published Volumes Check ---" << '\n';
@@ -77,15 +78,17 @@ class GeometryValidator {
         }
         // A failed query must not pass for "no stations", which would skip
         // the check on a database that could not be read.
-        bool anyStation = false;
+        std::vector<std::string> stations;
         for (int i = 1; i <= kTrackerStations; ++i) {
             const std::optional<bool> found = hasLogVol(stationKey(i));
             if (!found) {
                 return false;
             }
-            anyStation = anyStation || *found;
+            if (*found) {
+                stations.push_back(stationKey(i));
+            }
         }
-        if (!anyStation) {
+        if (stations.empty()) {
             std::cout << "Tracker stations not built; nothing to check" << '\n';
             return true;
         }
@@ -95,8 +98,7 @@ class GeometryValidator {
             return false;
         }
         bool ok = true;
-        for (int i = 1; i <= kTrackerStations; ++i) {
-            const std::string key = stationKey(i);
+        for (const std::string& key : stations) {
             const std::optional<bool> found =
                 hasRow("SELECT 1 FROM " + table + " WHERE key = ?", key);
             if (!found) {

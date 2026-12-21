@@ -1,30 +1,9 @@
 [
   {
-    "type": "encapsulated",
-    "volume": "/SHiP/cavern",
-    "other": "/SHiP/calorimeter",
-    "max_distance_mm": -1.0,
-    "issue": 120
-  },
-  {
     "type": "sister",
     "volume": "/SHiP/calorimeter",
     "other": "/SHiP/cavern",
     "max_distance_mm": 136.0,
     "issue": 120
-  },
-  {
-    "type": "sister",
-    "volume": "/SHiP/magnet",
-    "other": "/SHiP/trackers",
-    "max_distance_mm": 2583.9,
-    "issue": 118
-  },
-  {
-    "type": "sister",
-    "volume": "/SHiP/trackers",
-    "other": "/SHiP/magnet",
-    "max_distance_mm": 940.0,
-    "issue": 118
   }
 ]

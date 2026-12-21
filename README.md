@@ -55,7 +55,7 @@ milestone lands.)
 | [DecayVolume](subsystems/DecayVolume/README.md) | Implemented | Frustum: SBT steel structure + LAB sensors + helium centre |
 | [TimingDetector](subsystems/TimingDetector/README.md) | Complete | 330 scintillator bars |
 | [UpstreamTagger](subsystems/UpstreamTagger/README.md) | Simulation-ready | Segmented 4.4 × 6.4 m tile plane, 47000 polystyrene tiles (fine 20 mm + coarse 40 mm) |
-| [Trackers](subsystems/Trackers/README.md) | Complete | 4 stations, 4 views each (y, u, v, y), 9728 straw tubes |
+| [Trackers](subsystems/Trackers/README.md) | Complete | 4 stations in two containers around the magnet, 4 views each (y, u, v, y), 9728 straw tubes |
 | [Calorimeter](subsystems/Calorimeter/README.md) | Simulation-ready | ECAL + HCAL sampling layers (Pb/PVT/HPL + Fe/PVT) |
 | [CalorimeterLhcb](subsystems/CalorimeterLhcb/README.md) | Implemented | Alternative to Calorimeter: ECAL, absorbers, SPD, LHCb-type HCAL and PS |
 
@@ -255,7 +255,8 @@ a factory that publishes provides `build(Publishers& publishers)` and calls
 writes them into the .db as GeoModel's `PublishedFullPhysVols_<system>`
 tables, which ACTS's GeoModel plugin reads. At present the four tracker
 stations are published under `Trackers`, keyed by their names
-(`/SHiP/trackers/station_<n>`).
+(`/SHiP/trackers/station_<n>`), whichever of the two trackers containers holds
+them.
 
 The registry passes a `Publishers` to every factory that takes one, and adds
 what they publish to the caller's only once the whole build has succeeded; if
@@ -273,7 +274,7 @@ world->exec(&writer);
 SHiP::geometry::savePublished(writer, publishers);
 ```
 
-`validate_geometry` fails if the tracker stations are in the tree but not
+`validate_geometry` fails if a tracker station is in the tree but not
 published.
 
 ## Adding or Modifying a Subsystem
@@ -295,7 +296,9 @@ published.
    add `<Name>` to `SHIP_SUBSYSTEMS` in the top-level `CMakeLists.txt`. That
    list drives the subdirectory walk, the install rules, and the libraries
    `ship_geometry` links, and `test_registry` requires every entry to have
-   registered itself under that name. `ship_geometry` also calls the empty
+   registered itself under that name. If one library registers several
+   subsystems, as Trackers does, list their names in
+   `SHIP_REGISTERED_SUBSYSTEMS` instead of the directory's. `ship_geometry` also calls the empty
    `<Name>Factory_linkAnchor()` that `REGISTER_SUBSYSTEM` defines, so the
    linker keeps the library and its registration. The factory therefore has to
    be called `<Name>Factory`; otherwise `ship_geometry` fails to link.

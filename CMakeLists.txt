@@ -63,7 +63,13 @@ set(SHIP_SUBSYSTEMS
     TimingDetector
 )
 
-# Target names for the same list. The libraries are ship_geometry_<name> rather
+# The subsystems they register. Most libraries register one, named after the
+# directory; the trackers have a container on each side of the magnet.
+set(SHIP_REGISTERED_SUBSYSTEMS ${SHIP_SUBSYSTEMS})
+list(REMOVE_ITEM SHIP_REGISTERED_SUBSYSTEMS Trackers)
+list(APPEND SHIP_REGISTERED_SUBSYSTEMS TrackersUpstream TrackersDownstream)
+
+# Target names for the libraries in SHIP_SUBSYSTEMS. The libraries are ship_geometry_<name> rather
 # than <Name> so that a source build does not put a target called Target or
 # Magnet in the consumer's global namespace; see cmake/ShipAddSubsystem.cmake.
 set(SHIP_SUBSYSTEM_TARGETS "")

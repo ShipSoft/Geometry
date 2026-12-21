@@ -500,7 +500,7 @@ def main() -> int:
 
     config, scenes = load_config(HERE / "views.toml")
     if args.check_palette:
-        groups = {"materials": config["material_colours"], "subsystems": {k: v["colour"] for k, v in config["subsystem_colours"].items()}}
+        groups = {"materials": config["material_colours"], "subsystems": {v["label"]: v["colour"] for v in config["subsystem_colours"].values()}}
         for group, colours in groups.items():
             for vision, (distance, a, b) in palette_separation(colours).items():
                 print(f"{group:11s} {vision:13s} closest pair {a} / {b}: {distance:.1f}")

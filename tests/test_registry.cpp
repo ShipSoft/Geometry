@@ -37,7 +37,7 @@ using SHiP::geometry::subsystemNames;
 
 namespace {
 
-// The build's SHIP_SUBSYSTEMS list (comma-joined by tests/CMakeLists.txt),
+// The build's SHIP_REGISTERED_SUBSYSTEMS list (comma-joined by tests/CMakeLists.txt),
 // sorted to compare against subsystemNames().
 std::vector<std::string> expectedSubsystems() {
     const std::string list = SHIP_EXPECTED_SUBSYSTEMS;
@@ -140,9 +140,9 @@ TEST_CASE("RegistryTest.SubsystemsAreRegistered", "[registry]") {
 }
 
 TEST_CASE("RegistryTest.EveryBuiltSubsystemIsRegistered", "[registry]") {
-    // Every library in SHIP_SUBSYSTEMS must have registered itself under its
-    // directory name. A forgotten REGISTER_SUBSYSTEM, or a descriptor() whose
-    // name differs from the directory, shows up here as a mismatch.
+    // Every subsystem in SHIP_REGISTERED_SUBSYSTEMS must have registered itself
+    // under that name. A forgotten REGISTER_SUBSYSTEM, or a descriptor() with
+    // another name, shows up here as a mismatch.
     CHECK(subsystemNames() == expectedSubsystems());
 }
 
