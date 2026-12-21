@@ -195,7 +195,9 @@ GeoIntrusivePtr<GeoPhysVol> makeRegionEnvelope(GeoVPhysVol& container,
 // conversion to Geant4 expands it into the same per-tile placements as
 // before. Copy k is tile (ix, iy) = (k / nY, k mod nY), and
 // GeoSerialIdentifier numbers it tileCopyNumber(regionId, k), with
-// k = ix·nY + iy.
+// k = ix·nY + iy. This needs the converter's default setting: with
+// VolumeBuilder::SetParam(true) it would build a G4PVParameterised instead,
+// which ignores the GeoSerialIdentifier and numbers every region from 0.
 void placeTileGrid(GeoVPhysVol& env, const PVLink& tile, const Region& region, int regionId) {
     const int nX = tileCount(region.halfX, region.pitch());
     const int nY = tileCount(region.halfY, region.pitch());
