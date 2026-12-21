@@ -325,10 +325,12 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    // Anything but a named configuration is "custom": the commit and that name
-    // do not say what is in it, so it lists the subsystems.
+    // Anything but a named configuration is "custom", or "standalone" if it is
+    // in the subsystem's local frame rather than the world. The commit and that
+    // name do not say what is in it, so it lists the subsystems.
     if (configuration.empty()) {
-        configuration = SHiP::geometry::identity::kCustom;
+        configuration =
+            standalone ? SHiP::geometry::identity::kStandalone : SHiP::geometry::identity::kCustom;
     }
 
     spdlog::info("Writing {} to {}", label, outputFile);

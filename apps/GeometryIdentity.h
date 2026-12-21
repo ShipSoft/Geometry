@@ -16,7 +16,7 @@
  * | `id`            | short form, e.g. `6fcbc802d738/hcal-ship-v1`           |
  * | `commit`        | full commit hash, or `unknown`                         |
  * | `modified`      | `yes`, `no` or `unknown`: uncommitted changes          |
- * | `configuration` | configuration name, or `custom` for a selection        |
+ * | `configuration` | configuration name, `custom` or `standalone`           |
  * | `subsystems`    | what was asked for, comma separated                    |
  * | `version`       | version of the package                                 |
  *
@@ -24,12 +24,15 @@
  */
 namespace SHiP::geometry::identity {
 
-/// The `configuration` of a geometry that is no named configuration.
+/// The `configuration` of a selection of subsystems, placed in the world.
 inline constexpr const char* kCustom = "custom";
+
+/// The `configuration` of one subsystem on its own, in its local frame.
+inline constexpr const char* kStandalone = "standalone";
 
 /**
  * @brief The short form: `<commit>[-modified]/<configuration>`.
- * @param configuration Configuration name, or kCustom.
+ * @param configuration Configuration name, kCustom or kStandalone.
  */
 [[nodiscard]] std::string shortId(const std::string& configuration);
 
@@ -39,7 +42,7 @@ inline constexpr const char* kCustom = "custom";
  * Call it after GeoModel has closed the file.
  *
  * @param dbFile        The database to add it to.
- * @param configuration Configuration name, or kCustom.
+ * @param configuration Configuration name, kCustom or kStandalone.
  * @param subsystems    What was built, comma separated.
  * @throws std::runtime_error if the database cannot be written.
  */

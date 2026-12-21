@@ -159,11 +159,13 @@ sqlite3 ship_geometry.db "SELECT value FROM SHiPGeometryIdentity WHERE key = 'id
 
 The other keys are `commit` (the full hash), `modified`, `configuration`,
 `subsystems` and `version`. Quote commits that are on `main`: rebasing a pull
-request changes its hashes. Three kinds of file should not be used for
+request changes its hashes. Four kinds of file should not be used for
 production, because the id does not say what is in them:
 
 - `<commit>-modified/…` was built with uncommitted changes or untracked files;
 - `…/custom` holds a selection of subsystems rather than a configuration;
+- `…/standalone` holds one subsystem in its own local frame, built with
+  `--standalone`;
 - `unknown/…` was built where the commit could not be determined, for example
   because git refused to read a checkout owned by another user. The build prints
   a warning with the reason.
