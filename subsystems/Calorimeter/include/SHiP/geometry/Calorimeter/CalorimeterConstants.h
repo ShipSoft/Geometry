@@ -94,10 +94,13 @@ inline constexpr auto kHcalLayers = [] {
 }();
 
 // ── Fixed container envelope ────────────────────────────────────────────
-// These match the SHiP subsystem envelope from subsystem_envelopes.csv
-// and must not change — tests and the consistency check depend on them.
+// Transverse: the space reservation in the integration CAD model (ST2603383),
+// whose frames stand on the ECN3 floor, 3.36 m below the beam, and are up to
+// 3.0 m wide on each side. The modules are centred on the beam, and so is the
+// container. Layout.h checks that it stays clear of the floor.
+// Along the beam: the calorimeter envelope in subsystem_envelopes.csv.
 inline constexpr auto kContainerHalfX = 3000.0 * units::mm;  // 3.00 m
-inline constexpr auto kContainerHalfY = 3500.0 * units::mm;  // 3.50 m
+inline constexpr auto kContainerHalfY = 3360.0 * units::mm;  // 3.36 m
 inline constexpr auto kContainerHalfZ = 1450.0 * units::mm;  // 1.45 m
 
 // ── Derived quantities ──────────────────────────────────────────────────

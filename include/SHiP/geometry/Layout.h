@@ -339,24 +339,10 @@ inline constexpr std::array kCavities = [] {
     return checks::coveredBy(slot.box(), kCavities);
 }
 
-static_assert(checks::firstFailure(kSlots,
-                                   [](const Slot& s) {
-                                       return isInCavity(s) || s.path == kCalorimeter.path;
-                                   }) == checks::npos,
+static_assert(checks::firstFailure(kSlots, isInCavity) == checks::npos,
               "a subsystem container reaches into the cavern rock");
 static_assert(isInCavity(kCalorimeterLhcb),
               "the LHCb-type calorimeter container reaches into the cavern rock");
-// Known deviation (#120): the ECN3 floor is 3.364 m below the beam, and the
-// calorimeter container, centred on the beam, is taller than that allows. Its
-// half-height of 3.5 m (the EDMS envelope) reaches 136 mm into the floor,
-// although its modules fit.
-inline constexpr auto kCalorimeterIntoFloor = 136.0 * detail::mm;
-static_assert(!isInCavity(kCalorimeter),
-              "the calorimeter container now fits the experiment hall: drop its exception above");
-static_assert(checks::coveredBy(checks::shrunk(kCalorimeter.box(), kCalorimeterIntoFloor),
-                                kCavities),
-              "the calorimeter container reaches further into the rock than "
-              "kCalorimeterIntoFloor");
 
 // ── EDMS envelopes ──────────────────────────────────────────────────────
 
