@@ -38,7 +38,7 @@ TEST_CASE("CalorimeterBuilds", "[calorimeter]") {
     REQUIRE(box != nullptr);
     // Fixed envelope: 3.00 × 3.50 × 1.45 m half-sizes
     CHECK(box->getXHalfLength() == 3000.0);
-    CHECK(box->getYHalfLength() == 3500.0);
+    CHECK(box->getYHalfLength() == 3360.0);
     CHECK(box->getZHalfLength() == 1450.0);
 }
 

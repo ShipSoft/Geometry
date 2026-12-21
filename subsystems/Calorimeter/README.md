@@ -16,7 +16,7 @@ All parameters — layer sequences, thicknesses, module tiling — are
 ## Geometry tree
 
 ```
-/SHiP/calorimeter (Air, 6000 × 7000 × 2900 mm — the fixed subsystem envelope)
+/SHiP/calorimeter (Air, 6000 × 6720 × 2900 mm; stands clear of the ECN3 floor)
  └─ for each (mx, my) in [0..nx-1] × [0..ny-1], one layer placement per layer:
       ├─ lead plate                                  (shared, one for the ECAL)
       ├─ iron plate                                  (shared, one for the HCAL)
