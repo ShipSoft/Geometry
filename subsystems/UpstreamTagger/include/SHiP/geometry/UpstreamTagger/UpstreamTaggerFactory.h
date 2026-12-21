@@ -47,8 +47,9 @@ class Materials;
  * GeoSerialTransformer (expanded into per-tile placements in Geant4) named
  * "/SHiP/upstream_tagger/<region>/tile"; a tile is identified by its copy
  * number alone, tileCopyNumber(region, ix · nY + iy), which is unique across
- * the tagger. Downstream sensitive-detector assignment by name can match the
- * tile logical volumes, "/SHiP/upstream_tagger/fine_tile" and
+ * the tagger with GeoModel's default conversion to Geant4 (see
+ * s_tileCopyNumberStride). Downstream sensitive-detector assignment by name
+ * can match the tile logical volumes, "/SHiP/upstream_tagger/fine_tile" and
  * "/SHiP/upstream_tagger/coarse_tile".
  *
  * The container envelope (half 2200 × 3200 × 80 mm) has the same dimensions
@@ -107,6 +108,9 @@ class UpstreamTaggerFactory {
     /// is its region's index (0-6, also the region envelope's copy number)
     /// and k = ix · nY + iy its place in the region's grid. It is unique
     /// across the tagger, so the tile's copy number alone identifies a hit.
+    /// This holds for GeoModel's default conversion to Geant4. With
+    /// VolumeBuilder::SetParam(true) the region offset is lost and the tiles
+    /// of every region are numbered from 0.
     static constexpr int s_tileCopyNumberStride = 100000;
 
     static constexpr int tileCopyNumber(int region, int tile) {
