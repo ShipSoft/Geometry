@@ -74,13 +74,17 @@ its nominal layout (`stack = lead:56, iron:500, spd, hcal, iron:1500, ps`).
 
 ### aegir
 
-Give the geometry provider these sensitive volumes. `id_depth` says which level
-carries the id:
+In the geometry provider, replace the calorimeter entries of `sensitive_volumes`
+with these. `id_depth` says which level carries the id:
 
 ```jsonnet
 geometry: lib.geomodel_geometry {
   db_file: 'ship_geometry_hcal-lhcb-v1.db',
   sensitive_volumes: [
+    v
+    for v in super.sensitive_volumes
+    if v.detector != 'Calorimeter'
+  ] + [
     { pattern: 'calorimeter_lhcb/bar', detector: 'Calorimeter' },
     { pattern: 'calorimeter_lhcb/fibre_core', detector: 'Calorimeter', id_depth: 1 },
     { pattern: 'calorimeter_lhcb/pad', detector: 'Calorimeter' },
@@ -88,6 +92,10 @@ geometry: lib.geomodel_geometry {
   ],
 },
 ```
+
+The list in `lib.geomodel_geometry` also has the other detectors, which give no
+hits if it is replaced as a whole. Its own calorimeter entries have to go: they
+match no volume in this geometry, and aegir stops on such an entry.
 
 Do not use the bare pattern `calorimeter`: it also matches the absorbers and
 the air.
