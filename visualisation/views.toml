@@ -42,7 +42,7 @@ LAB = "#009E73"
 Silicon = "#CC79A7"
 Mylar = "#CC79A7"
 
-# Tol's "muted" scheme, for the nine subsystems of the full detector. It does
+# Tol's "muted" scheme, for the nine detectors of the full geometry. It does
 # not have to carry the figure alone: the side and top views label directly.
 [subsystem_colours]
 Target = { label = "Target", colour = "#CC6677" }
@@ -50,7 +50,8 @@ MuonShield = { label = "Muon shield", colour = "#332288" }
 NeutrinoDetector = { label = "Neutrino detector", colour = "#DDCC77" }
 UpstreamTagger = { label = "Upstream tagger", colour = "#882255" }
 DecayVolume = { label = "Decay volume + SBT", colour = "#88CCEE" }
-Trackers = { label = "Trackers", colour = "#117733" }
+TrackersUpstream = { label = "Trackers", colour = "#117733" }
+TrackersDownstream = { label = "Trackers", colour = "#117733" }
 Magnet = { label = "Magnet", colour = "#AA4499" }
 TimingDetector = { label = "Timing detector", colour = "#999933" }
 Calorimeter = { label = "Calorimeter", colour = "#44AA99" }
@@ -118,10 +119,15 @@ title = "Decay Volume and Surround Background Tagger"
 [scene.DecayVolume.explode]
 scale = [{ parent = "/SHiP/decay_volume", scale = [1.5, 1.5, 1.0] }]
 
-[scene.Trackers]
-title = "Straw Trackers"
-[scene.Trackers.explode]
-scale = [{ parent = "/SHiP/trackers", scale = [1.0, 1.0, 1.0] }, { parent = "/SHiP/trackers/station_.*", scale = [1.0, 1.0, 8.0] }]
+[scene.TrackersUpstream]
+title = "Straw Trackers, Stations 1 and 2"
+[scene.TrackersUpstream.explode]
+scale = [{ parent = "/SHiP/trackers/station_.*", scale = [1.0, 1.0, 8.0] }]
+
+[scene.TrackersDownstream]
+title = "Straw Trackers, Stations 3 and 4"
+[scene.TrackersDownstream.explode]
+scale = [{ parent = "/SHiP/trackers/station_.*", scale = [1.0, 1.0, 8.0] }]
 
 [scene.Magnet]
 title = "Spectrometer Magnet"

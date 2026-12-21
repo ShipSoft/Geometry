@@ -104,11 +104,15 @@ inline constexpr Slot kUpstreamTagger = slotOf<UpstreamTaggerFactory>(
 inline constexpr Slot kDecayVolume =
     slotOf<DecayVolumeFactory>(sbt::kEnvelopeHalfX, sbt::kEnvelopeHalfY, sbt::kEnvelopeHalfZ);
 
-/// The factory positions its stations relative to s_containerCentreZ, so the
-/// container goes there and the stations land on their absolute z. The
-/// container spans the magnet (stations 1-2 upstream, 3-4 downstream).
-inline constexpr Slot kTrackers = slotOf<TrackersFactory>(
-    TrackersFactory::s_halfX, TrackersFactory::s_halfY, TrackersFactory::s_containerHalfZ);
+/// Tracker stations 1 and 2 and the tracker-magnet marker.
+inline constexpr Slot kTrackersUpstream = slotOf<TrackersUpstreamFactory>(
+    TrackersUpstreamFactory::s_halfX, TrackersUpstreamFactory::s_halfY,
+    TrackersUpstreamFactory::s_containerHalfZ);
+
+/// Tracker stations 3 and 4.
+inline constexpr Slot kTrackersDownstream = slotOf<TrackersDownstreamFactory>(
+    TrackersDownstreamFactory::s_halfX, TrackersDownstreamFactory::s_halfY,
+    TrackersDownstreamFactory::s_containerHalfZ);
 
 inline constexpr Slot kMagnet =
     slotOf<MagnetFactory>(MagnetFactory::s_containerHalfX, MagnetFactory::s_containerHalfY,
@@ -127,14 +131,14 @@ inline constexpr Slot kCalorimeterLhcb = slotOf<CalorimeterLhcbFactory>(
 
 /// The subsystems of hcal-ship-v1, the default configuration, in placement
 /// order (upstream to downstream).
-inline constexpr std::array kSlots{kTarget,         kMuonShield,     kNeutrinoDetector,
-                                   kUpstreamTagger, kDecayVolume,    kTrackers,
-                                   kMagnet,         kTimingDetector, kCalorimeter};
+inline constexpr std::array kSlots{
+    kTarget,           kMuonShield, kNeutrinoDetector,   kUpstreamTagger, kDecayVolume,
+    kTrackersUpstream, kMagnet,     kTrackersDownstream, kTimingDetector, kCalorimeter};
 
 /// The subsystems of hcal-lhcb-v1, in the same order.
-inline constexpr std::array kSlotsHcalLhcb{kTarget,         kMuonShield,     kNeutrinoDetector,
-                                           kUpstreamTagger, kDecayVolume,    kTrackers,
-                                           kMagnet,         kTimingDetector, kCalorimeterLhcb};
+inline constexpr std::array kSlotsHcalLhcb{
+    kTarget,           kMuonShield, kNeutrinoDetector,   kUpstreamTagger, kDecayVolume,
+    kTrackersUpstream, kMagnet,     kTrackersDownstream, kTimingDetector, kCalorimeterLhcb};
 
 /// Two containers that overlap, although Geant4 does not support overlapping
 /// siblings. Known deviations, each tracked in an issue: the overlap must lie
@@ -146,12 +150,7 @@ struct KnownOverlap {
     checks::Box region;
 };
 
-inline constexpr std::array kKnownOverlaps{
-    // #118: the trackers container spans the whole magnet along the beam.
-    KnownOverlap{.a = kTrackers.path,
-                 .b = kMagnet.path,
-                 .region = checks::bounds(-2607, 2607, -3360, 3601, 87220, 92220)},
-};
+inline constexpr std::array<KnownOverlap, 0> kKnownOverlaps{};
 
 /// A container with a cavity of another container's shape cut out of it.
 /// The two boxes overlap, but the containers do not, as long as the other
@@ -410,8 +409,9 @@ static_assert(fitsEnvelopeZ(kDecayVolume, envelopes::kDecayVolume),
               "the decay volume container is outside its EDMS envelope along z");
 static_assert(fitsEnvelopeXY(kDecayVolume, detail::kDecayVolumeWithSBT),
               "the decay volume container is outside its EDMS envelope transversely");
-static_assert(fitsEnvelopeZ(kTrackers, detail::kTrackerRegion),
-              "the trackers container is outside its EDMS envelope along z");
+static_assert(fitsEnvelopeZ(kTrackersUpstream, detail::kTrackerRegion) &&
+                  fitsEnvelopeZ(kTrackersDownstream, detail::kTrackerRegion),
+              "a trackers container is outside its EDMS envelope along z");
 static_assert(fitsEnvelopeZ(kMagnet, envelopes::kMagnet),
               "the magnet container is outside its EDMS envelope along z");
 static_assert(fitsEnvelopeXY(kTimingDetector, envelopes::kTimingDetector),
@@ -453,10 +453,14 @@ static_assert(fitsEnvelopeXY(kMagnet, envelopes::kMagnet, kMagnetExcessX),
               "the magnet container exceeds the EDMS envelope by more than kMagnetExcessX");
 // The tracker stations follow the integration CAD model, which reaches
 // 3.601 m above the beam, 101 mm higher than the EDMS envelope.
-static_assert(!fitsEnvelopeXY(kTrackers, detail::kTrackerRegion),
-              "the trackers container now fits the EDMS envelope: assert fitsEnvelopeXY instead");
-static_assert(fitsEnvelopeXY(kTrackers, detail::kTrackerRegion, detail::zero, kTrackersExcessY),
-              "the trackers container exceeds the EDMS envelope by more than kTrackersExcessY");
+static_assert(!fitsEnvelopeXY(kTrackersUpstream, detail::kTrackerRegion) &&
+                  !fitsEnvelopeXY(kTrackersDownstream, detail::kTrackerRegion),
+              "a trackers container now fits the EDMS envelope: assert fitsEnvelopeXY instead");
+static_assert(fitsEnvelopeXY(kTrackersUpstream, detail::kTrackerRegion, detail::zero,
+                             kTrackersExcessY) &&
+                  fitsEnvelopeXY(kTrackersDownstream, detail::kTrackerRegion, detail::zero,
+                                 kTrackersExcessY),
+              "a trackers container exceeds the EDMS envelope by more than kTrackersExcessY");
 static_assert(fitsEnvelopeZ(kTimingDetector, envelopes::kTimingDetector),
               "the timing detector container is outside its EDMS envelope along z");
 // The calorimeter of hcal-lhcb-v1 starts with the EDMS envelope, but is 5.62 m
@@ -478,9 +482,7 @@ static_assert(fitsEnvelopeZ(kCalorimeterLhcb, detail::kCalorimeterRegion, kCalor
     return checks::span(centreZ, TrackersFactory::s_halfZ);
 }
 
-inline constexpr std::array kTrackerStationZ{
-    TrackersFactory::s_station1Z, TrackersFactory::s_station2Z, TrackersFactory::s_station3Z,
-    TrackersFactory::s_station4Z};
+inline constexpr const auto& kTrackerStationZ = TrackersFactory::s_stationZ;
 static_assert(kTrackerStationZ.size() == envelopes::kTrackerStations.size());
 static_assert(
     [] {

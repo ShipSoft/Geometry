@@ -7,13 +7,13 @@
 # would drop the library and its registration would never run.
 #
 # REGISTER_SUBSYSTEM therefore also defines <Name>Factory_linkAnchor(), and
-# LinkSubsystems.cpp, generated here from SHIP_SUBSYSTEMS, calls one per
-# subsystem. That makes every subsystem a real dependency of ship_geometry, with
-# no linker flags. A subsystem listed in SHIP_SUBSYSTEMS whose factory is not
-# called <Name>Factory, or that does not call REGISTER_SUBSYSTEM, fails to link.
+# LinkSubsystems.cpp, generated here from SHIP_REGISTERED_SUBSYSTEMS,
+# calls one per subsystem. That makes every subsystem a real dependency of ship_geometry, with
+# no linker flags. A subsystem listed there whose factory is not called
+# <Name>Factory, or that does not call REGISTER_SUBSYSTEM, fails to link.
 set(SHIP_ANCHOR_DECLARATIONS "")
 set(SHIP_ANCHOR_CALLS "")
-foreach(subsys ${SHIP_SUBSYSTEMS})
+foreach(subsys ${SHIP_REGISTERED_SUBSYSTEMS})
     string(
         APPEND SHIP_ANCHOR_DECLARATIONS
         "void ${subsys}Factory_linkAnchor();\n"

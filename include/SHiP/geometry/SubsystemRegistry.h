@@ -238,7 +238,7 @@ std::vector<std::string> subsystemNames();
 /**
  * @brief Register a subsystem factory with the global registry.
  *
- * Placed once in each subsystem's own .cpp (inside namespace SHiP::geometry).
+ * Placed once per subsystem in its own .cpp (inside namespace SHiP::geometry).
  * The factory must expose `static SubsystemDescriptor descriptor()` and be
  * constructible from `Materials&` with a `build()` returning a volume, either as
  * a GeoIntrusivePtr or as a fresh plain pointer that nothing else holds yet
@@ -250,8 +250,8 @@ std::vector<std::string> subsystemNames();
  * references the registration, so without it the linker would drop the
  * subsystem library (under --as-needed, or from a static archive) and the
  * initialiser would never run. src/CMakeLists.txt generates a call to the
- * anchor of every subsystem in SHIP_SUBSYSTEMS, assuming the factory of
- * subsystem <Name> is called <Name>Factory.
+ * anchor of every subsystem in SHIP_REGISTERED_SUBSYSTEMS, assuming the factory
+ * of subsystem <Name> is called <Name>Factory.
  */
 #define REGISTER_SUBSYSTEM(FACTORY)                                                         \
     namespace {                                                                             \

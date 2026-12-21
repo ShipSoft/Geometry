@@ -9,7 +9,7 @@ namespace SHiP::geometry::detail {
  * @brief Reference every subsystem library, so the linker keeps them all.
  *
  * Does nothing at run time. Defined in the LinkSubsystems.cpp that
- * src/CMakeLists.txt generates from SHIP_SUBSYSTEMS; the registry entry points
+ * src/CMakeLists.txt generates from SHIP_REGISTERED_SUBSYSTEMS; the registry entry points
  * call it so that a static link also pulls that object, and through it every
  * subsystem's registration, into the executable.
  */

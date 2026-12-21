@@ -14,6 +14,7 @@
 
 #include <array>
 #include <string>
+#include <string_view>
 
 namespace SHiP::geometry {
 
@@ -45,49 +46,16 @@ class Materials;
  *   staircase, 321 mm apart vertically.
  *
  * The spectrometer dipole between stations 2 and 3 is a separate subsystem
- * (see subsystems/Magnet) and is intentionally not described here.
+ * (see subsystems/Magnet) and is intentionally not described here. The stations
+ * therefore come in two containers, one on each side of it, each a registered
+ * subsystem of its own: TrackersUpstreamFactory and TrackersDownstreamFactory.
+ * One container around all four would overlap the magnet, and Geant4 would then
+ * look up particles in the magnet gap in the trackers instead of the magnet.
+ *
+ * This class holds the dimensions and the builders that the two share.
  */
 class TrackersFactory {
    public:
-    explicit TrackersFactory(Materials& materials);
-    ~TrackersFactory() = default;
-
-    /**
-     * @brief This subsystem's self-description (name, node, id, placement).
-     *
-     * The factory positions the four stations inside the container itself, so
-     * the container is placed at its centre: the average of the station 1 and
-     * station 4 centres, (84.22 + 95.22) / 2 m = 89.72 m. s_containerCentreZ is
-     * a quantity of mm; gm() turns it into the raw-mm double that
-     * SubsystemDescriptor uses.
-     */
-    static constexpr SubsystemDescriptor descriptor() {
-        return {.name = "Trackers",
-                .node = "/SHiP/trackers",
-                .id = 5,
-                .x_mm = 0.0,
-                .y_mm = units::gm(s_stationYOffset),
-                .z_mm = units::gm(s_containerCentreZ),
-                .isWorld = false};
-    }
-    /**
-     * @brief Build the Trackers geometry and publish the stations.
-     *
-     * Each station is published in @p publishers under its name
-     * ("/SHiP/trackers/station_<n>"), in the "Trackers" system.
-     *
-     * @return The container volume holding all 4 stations.
-     * @throws std::invalid_argument if a station key is already taken in
-     *         @p publishers, which is then left unchanged.
-     */
-    [[nodiscard]] GeoIntrusivePtr<GeoPhysVol> build(Publishers& publishers);
-
-    /**
-     * @brief Build the Trackers geometry without publishing anything.
-     * @return The container volume holding all 4 stations.
-     */
-    [[nodiscard]] GeoIntrusivePtr<GeoPhysVol> build();
-
     // ── Straw / view geometry constants ─────────────────────────────────
 
     static constexpr int s_nStations = 4;
@@ -142,9 +110,9 @@ class TrackersFactory {
     //
     // NOTE: this is NOT a physically-scaled dipole. The spectrometer dipole
     // proper is the separate Magnet subsystem (iron yoke + coils) occupying
-    // z = 87.22-92.22 m. The only free space inside the trackers container
-    // and clear of that yoke is a ~0.5 m gap, so this marker is sized to fit
-    // there. It exists so the tracker magnet has a named placeholder in the
+    // z = 87.22-92.22 m. The only free space between station 2 and that yoke
+    // is a ~0.5 m gap, so this marker is sized to fit there, at the end of the
+    // upstream container. It exists so the tracker magnet has a named placeholder in the
     // geometry; simulation/field code can locate it by the name
     // "/SHiP/trackers/tracker_magnet".
     static constexpr auto s_trackerMagnetZ = 86970.0 * units::mm;    ///< centre
@@ -153,9 +121,9 @@ class TrackersFactory {
     // ── Station envelope from the integration CAD model ST1967028_01 ────
     // Each station is 5.214 m wide and 1 m long; it stands on the ECN3
     // floor (3.36 m below the beam) and reaches 3.601 m above it, so the
-    // box is centred s_stationYOffset above the beam axis. The container is
-    // the station box itself, placed s_stationYOffset up (descriptor()), so
-    // it stands on the floor too. The views inside the stations are shifted
+    // box is centred s_stationYOffset above the beam axis. The containers
+    // have the same cross-section and are placed s_stationYOffset up
+    // (descriptor()), so they stand on the floor too. The views inside the stations are shifted
     // back down by the same amount to stay centred on the beam.
     static constexpr auto s_halfX = 2607.0 * units::mm;
     static constexpr auto s_halfY = 3480.5 * units::mm;
@@ -168,14 +136,43 @@ class TrackersFactory {
     static constexpr auto s_station3Z = 93220.0 * units::mm;  // 93.22 m
     static constexpr auto s_station4Z = 95220.0 * units::mm;  // 95.22 m
 
-    // Container dimensions (spans all stations).
-    static constexpr auto s_containerHalfZ = (s_station4Z - s_station1Z) / 2.0 + s_halfZ;
-    static constexpr auto s_containerCentreZ = (s_station1Z + s_station4Z) / 2.0;
+    static constexpr std::array<units::LengthMm, s_nStations> s_stationZ = {
+        s_station1Z, s_station2Z, s_station3Z, s_station4Z};
 
     static_assert(s_station1Z + s_halfZ <= s_station2Z - s_halfZ &&
                       s_station2Z + s_halfZ <= s_station3Z - s_halfZ &&
                       s_station3Z + s_halfZ <= s_station4Z - s_halfZ,
                   "tracker stations must be ordered along z without overlapping");
+
+    /// The system the stations are published in, whichever container holds
+    /// them, so that a reader finds all four in one place.
+    static constexpr std::string_view s_publishSystem = "Trackers";
+
+   protected:
+    /// One of the two containers: consecutive stations in an air box.
+    struct Container {
+        const char* node;         ///< name of its logical volume
+        int firstStation;         ///< 0-based
+        int nStations;            ///< number of stations
+        units::LengthMm centreZ;  ///< in the world
+        units::LengthMm halfZ;    ///< half-length along the beam
+        bool holdsTrackerMagnet;  ///< whether the tracker-magnet marker is in it
+    };
+
+    explicit TrackersFactory(Materials& materials);
+    ~TrackersFactory() = default;
+
+    /**
+     * @brief Build @p container and publish its stations.
+     *
+     * Each station is published in @p publishers under its name
+     * ("/SHiP/trackers/station_<n>"), in the s_publishSystem system.
+     *
+     * @throws std::invalid_argument if a station key is already taken in
+     *         @p publishers, which is then left unchanged.
+     */
+    [[nodiscard]] GeoIntrusivePtr<GeoPhysVol> buildContainer(const Container& container,
+                                                             Publishers& publishers);
 
    private:
     Materials& m_materials;
@@ -246,6 +243,96 @@ class TrackersFactory {
      * a physically-scaled dipole.
      */
     GeoIntrusivePtr<GeoPhysVol> buildTrackerMagnet();
+};
+
+/**
+ * @brief Stations 1 and 2, upstream of the spectrometer magnet, and the
+ *        tracker-magnet marker.
+ */
+class TrackersUpstreamFactory : public TrackersFactory {
+   public:
+    explicit TrackersUpstreamFactory(Materials& materials) : TrackersFactory(materials) {}
+
+    /// Container extent along the beam: station 1 to the end of the marker.
+    static constexpr auto s_containerStartZ = s_station1Z - s_halfZ;
+    static constexpr auto s_containerEndZ = s_trackerMagnetZ + s_trackerMagnetHalfZ;
+
+    static constexpr auto s_containerHalfZ = (s_containerEndZ - s_containerStartZ) / 2.0;
+    static constexpr auto s_containerCentreZ = (s_containerStartZ + s_containerEndZ) / 2.0;
+
+    /// This subsystem's self-description (name, node, id, placement).
+    static constexpr SubsystemDescriptor descriptor() {
+        return {.name = "TrackersUpstream",
+                .node = "/SHiP/trackers/upstream",
+                .id = 5,
+                .x_mm = 0.0,
+                .y_mm = units::gm(s_stationYOffset),
+                .z_mm = units::gm(s_containerCentreZ),
+                .isWorld = false};
+    }
+
+    /// Build the container and publish its stations (see buildContainer()).
+    [[nodiscard]] GeoIntrusivePtr<GeoPhysVol> build(Publishers& publishers) {
+        return buildContainer({.node = descriptor().node,
+                               .firstStation = 0,
+                               .nStations = 2,
+                               .centreZ = s_containerCentreZ,
+                               .halfZ = s_containerHalfZ,
+                               .holdsTrackerMagnet = true},
+                              publishers);
+    }
+
+    /// Build the container without publishing anything.
+    [[nodiscard]] GeoIntrusivePtr<GeoPhysVol> build() {
+        Publishers discarded;
+        return build(discarded);
+    }
+};
+
+/**
+ * @brief Stations 3 and 4, downstream of the spectrometer magnet.
+ */
+class TrackersDownstreamFactory : public TrackersFactory {
+   public:
+    explicit TrackersDownstreamFactory(Materials& materials) : TrackersFactory(materials) {}
+
+    /// Container extent along the beam: 20 mm behind the magnet to station 4.
+    /// It starts at the magnet, like the upstream container ends there, because
+    /// the magnet's fringe field reaches into the stations: a field map placed
+    /// on both containers and the magnet then covers it without a gap.
+    static constexpr auto s_containerStartZ = 92240.0 * units::mm;
+    static constexpr auto s_containerEndZ = s_station4Z + s_halfZ;
+
+    static constexpr auto s_containerHalfZ = (s_containerEndZ - s_containerStartZ) / 2.0;
+    static constexpr auto s_containerCentreZ = (s_containerStartZ + s_containerEndZ) / 2.0;
+
+    /// This subsystem's self-description (name, node, id, placement).
+    static constexpr SubsystemDescriptor descriptor() {
+        return {.name = "TrackersDownstream",
+                .node = "/SHiP/trackers/downstream",
+                .id = 11,
+                .x_mm = 0.0,
+                .y_mm = units::gm(s_stationYOffset),
+                .z_mm = units::gm(s_containerCentreZ),
+                .isWorld = false};
+    }
+
+    /// Build the container and publish its stations (see buildContainer()).
+    [[nodiscard]] GeoIntrusivePtr<GeoPhysVol> build(Publishers& publishers) {
+        return buildContainer({.node = descriptor().node,
+                               .firstStation = 2,
+                               .nStations = 2,
+                               .centreZ = s_containerCentreZ,
+                               .halfZ = s_containerHalfZ,
+                               .holdsTrackerMagnet = false},
+                              publishers);
+    }
+
+    /// Build the container without publishing anything.
+    [[nodiscard]] GeoIntrusivePtr<GeoPhysVol> build() {
+        Publishers discarded;
+        return build(discarded);
+    }
 };
 
 }  // namespace SHiP::geometry

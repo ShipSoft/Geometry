@@ -116,33 +116,24 @@ static_assert(kModuleHalfZ <= kSubLayerHalfZ, "a module is thicker than its sub-
 
 TrackersFactory::TrackersFactory(Materials& materials) : m_materials(materials) {}
 
-// ── build ────────────────────────────────────────────────────────────────────
+// ── buildContainer ───────────────────────────────────────────────────────────────────
 
-GeoIntrusivePtr<GeoPhysVol> TrackersFactory::build() {
-    Publishers discarded;
-    return build(discarded);
-}
-
-GeoIntrusivePtr<GeoPhysVol> TrackersFactory::build(Publishers& publishers) {
+GeoIntrusivePtr<GeoPhysVol> TrackersFactory::buildContainer(const Container& container,
+                                                            Publishers& publishers) {
     const auto air = m_materials.requireMaterial("Air");
 
-    // Container volume spanning all 4 stations.
-    const auto containerBox =
-        make_intrusive<GeoBox>(gm(s_halfX), gm(s_halfY), gm(s_containerHalfZ));
-    const auto containerLog = make_intrusive<GeoLogVol>("/SHiP/trackers", containerBox, air);
+    const auto containerBox = make_intrusive<GeoBox>(gm(s_halfX), gm(s_halfY), gm(container.halfZ));
+    const auto containerLog = make_intrusive<GeoLogVol>(container.node, containerBox, air);
     const auto containerPhys = make_intrusive<GeoPhysVol>(containerLog);
-
-    const std::array<units::LengthMm, s_nStations> stationZ = {s_station1Z, s_station2Z,
-                                                               s_station3Z, s_station4Z};
 
     // Published into the caller's publishers only once the tree is complete
     // (see the end of this function).
     Publishers staged;
-    for (int i = 0; i < s_nStations; ++i) {
+    for (int i = container.firstStation; i < container.firstStation + container.nStations; ++i) {
         const auto stationPhys = buildStation(i);
 
         // Place the station relative to the container centre.
-        const double relativeZ = gm(stationZ.at(i) - s_containerCentreZ);
+        const double relativeZ = gm(s_stationZ.at(i) - container.centreZ);
         const GeoTrf::Translate3D stationTrf(0.0, 0.0, relativeZ);
 
         // Name kept as "/SHiP/trackers/station_<n>" for downstream lookups.
@@ -158,14 +149,14 @@ GeoIntrusivePtr<GeoPhysVol> TrackersFactory::build(Publishers& publishers) {
         // publish the sub-layers under nested keys
         // (<station>/view_<v>/sublayer_<l>) and let the reader walk down to the
         // shared straws, so these station keys stay valid.
-        staged.publish(descriptor().name, stationName, stationPhys);
+        staged.publish(s_publishSystem, stationName, stationPhys);
     }
 
     // Inert tracker-magnet marker, in the gap between station 2 and the
     // spectrometer-magnet yoke (see buildTrackerMagnet / s_trackerMagnetZ).
-    {
+    if (container.holdsTrackerMagnet) {
         const auto trackerMagnet = buildTrackerMagnet();
-        const double relativeZ = gm(s_trackerMagnetZ - s_containerCentreZ);
+        const double relativeZ = gm(s_trackerMagnetZ - container.centreZ);
         containerPhys->add(make_intrusive<GeoNameTag>("/SHiP/trackers/tracker_magnet"));
         containerPhys->add(make_intrusive<GeoIdentifierTag>(s_nStations));
         containerPhys->add(make_intrusive<GeoTransform>(GeoTrf::Translate3D(0.0, 0.0, relativeZ)));
@@ -407,6 +398,10 @@ GeoIntrusivePtr<GeoPhysVol> TrackersFactory::buildTrackerMagnet() {
     return phys;
 }
 
-REGISTER_SUBSYSTEM(TrackersFactory)
+// Static self-registration, and link anchors the generated builder code calls.
+// NOLINTNEXTLINE(bugprone-throwing-static-initialization,cert-err58-cpp,misc-use-internal-linkage)
+REGISTER_SUBSYSTEM(TrackersUpstreamFactory)
+// NOLINTNEXTLINE(bugprone-throwing-static-initialization,cert-err58-cpp,misc-use-internal-linkage)
+REGISTER_SUBSYSTEM(TrackersDownstreamFactory)
 
 }  // namespace SHiP::geometry

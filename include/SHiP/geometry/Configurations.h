@@ -39,8 +39,9 @@ inline constexpr auto kHcalShipV1 = std::to_array<std::string_view>({
     "NeutrinoDetector",
     "UpstreamTagger",
     "DecayVolume",
-    "Trackers",
+    "TrackersUpstream",
     "Magnet",
+    "TrackersDownstream",
     "TimingDetector",
     "Calorimeter",
 });
@@ -51,8 +52,9 @@ inline constexpr auto kHcalLhcbV1 = std::to_array<std::string_view>({
     "NeutrinoDetector",
     "UpstreamTagger",
     "DecayVolume",
-    "Trackers",
+    "TrackersUpstream",
     "Magnet",
+    "TrackersDownstream",
     "TimingDetector",
     "CalorimeterLhcb",
 });

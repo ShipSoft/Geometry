@@ -27,11 +27,23 @@ and are not final.
 The spectrometer dipole between stations 2 and 3 is a separate subsystem
 (see `subsystems/Magnet`) and is not described here.
 
+The stations sit in two containers, one on each side of the magnet:
+`TrackersUpstream` holds stations 1 and 2, `TrackersDownstream` stations 3
+and 4. Each is a subsystem of its own for `build_geometry` and in
+`Configurations.h`; both come from this library. They must not overlap the
+magnet. Geant4 would otherwise find particles in the magnet gap inside the
+trackers, and a field map attached to `/SHiP/magnet` would not act on them.
+
+The magnet's fringe field reaches into the stations. To include it, attach the
+spectrometer map to `/SHiP/trackers/upstream` and `/SHiP/trackers/downstream`
+as well as to `/SHiP/magnet`. The containers reach to 20 mm from the magnet on
+both sides for this reason.
+
 ## Geometry tree
 
 ```
-/SHiP/trackers (Air, 2607 × 3480.5 × 6000 mm half-extents, centred 120.5 mm above the beam)
- ├─ /SHiP/trackers/station_<n> (Air, 2607 × 3480.5 × 500 mm)   n = 1..4
+/SHiP/trackers/upstream (Air, 2607 × 3480.5 × 1740 mm half-extents)
+ ├─ /SHiP/trackers/station_<n> (Air, 2607 × 3480.5 × 500 mm)   n = 1, 2
  │    └─ /SHiP/trackers/station_<n>/view_<v>/envelope (Air)   v = 0..3 (y, u, v, y)
  │         ├─ .../frame_body      (Aluminium, hollow rectangle = outer − aperture)
  │         ├─ .../sublayer_0_body (Air slab, 19 modules)
@@ -41,6 +53,9 @@ The spectrometer dipole between stations 2 and 3 is a separate subsystem
  │                         └─ /SHiP/trackers/straw_wall (Mylar tube)
  │                              └─ /SHiP/trackers/straw_gas (ArCO2_70_30 tube)
  └─ /SHiP/trackers/tracker_magnet (Air, inert marker box)
+
+/SHiP/trackers/downstream (Air, 2607 × 3480.5 × 1740 mm half-extents)
+ └─ /SHiP/trackers/station_<n>   n = 3, 4, as above
 ```
 
 A straw is identified by the copy number of its wall, which is unique across
@@ -56,9 +71,10 @@ View centres along the beam, relative to the station centre: −150, −50, +50
 and +150 mm.
 
 Station Z positions (centres): 84220, 86220, 93220, 95220 mm.
-Position in world: centred at z = 89720 mm (average of stations 1 and 4)
-and 120.5 mm above the beam, so the container stands on the ECN3 floor
-like the stations do. The views are shifted back down by 120.5 mm inside
+The upstream container spans z = 83720 to 87200 mm (centre 85460 mm), the
+downstream one 92240 to 95720 mm (centre 93980 mm); the magnet is at 87220 to
+92220 mm between them. Both are centred 120.5 mm above the beam, so they
+stand on the ECN3 floor like the stations do. The views are shifted back down by 120.5 mm inside
 the stations, so the straws stay centred on the beam.
 Stations 1-2 are upstream of the magnet, stations 3-4 downstream.
 
@@ -69,9 +85,9 @@ the tracker magnet, centred at z = 86970 mm with a 460 mm Z extent.
 
 It is **not** a physically-scaled dipole. The spectrometer dipole proper is
 the separate `Magnet` subsystem (iron yoke + coils) occupying z = 87.22 to
-92.22 m. The only space inside the trackers container that is clear of both
-the straw stations and that yoke is the ~0.5 m gap between station 2 and the
-yoke, so the marker is sized and placed to fit there without overlap.
+92.22 m. The only space between the straw stations that is clear of that yoke
+is the ~0.5 m gap after station 2, so the marker is sized to fit there, at the
+end of the upstream container.
 
 The marker exists so the tracker magnet has a named placeholder in the
 geometry; simulation/field code can locate it by its log-volume name. A
@@ -117,9 +133,10 @@ elements required (C, H, O, Ar) were already in the element catalog.
 
 `test_trackers.cpp` exercises:
 
-- `TrackersWithinEnvelope` — station 1 exists and its box stays within the
-  CSV envelope limits (≤ 3000 × 3500 × 500 mm half-extents).
-- `TrackersHasFourStations` — all 4 station volumes are present.
+- `TrackersStationsMatchConstants` — every station has the size and world
+  position the constants give.
+- `TrackersContainersHoldTheirStations` — stations 1 and 2 and the marker are
+  in the upstream container, stations 3 and 4 in the downstream one.
 - `TrackersStationHasViews` — each station holds 4 views, unrotated, at the
   design positions along the beam.
 - `TrackersViewHasFrameAndSubLayers` — a view holds a frame plus two

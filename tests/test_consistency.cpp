@@ -230,14 +230,28 @@ constexpr auto kSndUpstream = [] {
     slots[2].z = slots[2].z - 1000.0 * units::mm;
     return slots;
 }();
-constexpr std::array<layout::KnownOverlap, 0> kNoKnownOverlaps{};
+// The upstream trackers container 100 mm further downstream, into the magnet.
+constexpr auto kTrackersInMagnet = [] {
+    auto slots = layout::kSlots;
+    slots[5].z = slots[5].z + 100.0 * units::mm;
+    return slots;
+}();
+constexpr std::array kTrackersMagnetOverlap{layout::KnownOverlap{
+    .a = layout::kTrackersUpstream.path,
+    .b = layout::kMagnet.path,
+    .region = SHiP::geometry::checks::bounds(-2607, 2607, -3360, 3601, 87220, 87300)}};
 constexpr std::array<layout::CutOut, 0> kNoCutOuts{};
 }  // namespace
 
 static_assert(layout::firstOutOfOrder(kSwapped) == 3);
 static_assert(layout::firstUnexpectedOverlap(kMagnetOnTiming) != SHiP::geometry::checks::npos);
-static_assert(layout::firstUnexpectedOverlap(layout::kSlots, kNoKnownOverlaps) == 5,
-              "trackers / magnet is the first known overlap");
+// The trackers must stay clear of the magnet: Geant4 would otherwise look up
+// particles in the magnet gap in the trackers instead of the magnet (#118).
+static_assert(layout::firstUnexpectedOverlap(kTrackersInMagnet) == 5,
+              "a trackers container that reaches into the magnet is found");
+static_assert(layout::firstUnexpectedOverlap(kTrackersInMagnet, kTrackersMagnetOverlap) ==
+                  SHiP::geometry::checks::npos,
+              "an overlap listed as known is accepted");
 static_assert(layout::firstUnexpectedOverlap(layout::kSlots, layout::kKnownOverlaps, kNoCutOuts) ==
                   1,
               "without its cavity, the muon shield overlaps the SND");

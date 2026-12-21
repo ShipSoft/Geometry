@@ -43,7 +43,7 @@ target_link_libraries(
 # Hand the test the build's subsystem list, so that a subsystem which is linked
 # but never calls REGISTER_SUBSYSTEM fails the test instead of silently
 # vanishing from the geometry.
-list(JOIN SHIP_SUBSYSTEMS "," _ship_subsystems_csv)
+list(JOIN SHIP_REGISTERED_SUBSYSTEMS "," _ship_subsystems_csv)
 target_compile_definitions(
     test_registry
     PRIVATE "SHIP_EXPECTED_SUBSYSTEMS=\"${_ship_subsystems_csv}\""
