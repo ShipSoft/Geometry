@@ -45,10 +45,11 @@ class Materials;
  * The whole assembly is returned as a single GeoFullPhysVol container (air),
  * so the tagger keeps a sensitive tree-top. Each region's tiles are one
  * GeoSerialTransformer (expanded into per-tile placements in Geant4) named
- * "/SHiP/upstream_tagger/<region>/tile"; a tile is identified by its region
- * and copy number ix · nY + iy. Downstream sensitive-detector assignment by
- * name can match the tile logical volumes, "/SHiP/upstream_tagger/fine_tile"
- * and "/SHiP/upstream_tagger/coarse_tile".
+ * "/SHiP/upstream_tagger/<region>/tile"; a tile is identified by its copy
+ * number alone, tileCopyNumber(region, ix · nY + iy), which is unique across
+ * the tagger. Downstream sensitive-detector assignment by name can match the
+ * tile logical volumes, "/SHiP/upstream_tagger/fine_tile" and
+ * "/SHiP/upstream_tagger/coarse_tile".
  *
  * The container envelope (half 2200 × 3200 × 80 mm) has the same dimensions
  * as the previous monolithic slab, so the subsystem-envelope consistency

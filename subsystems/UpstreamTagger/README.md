@@ -51,6 +51,12 @@ nY the number of rows; `regionOfTileCopyNumber()` and
 `tileOfTileCopyNumber()` decode it. Tiles used to be named
 `tile_<ix>_<iy>`: a sensitive detector or decoder that parses that name has
 to use the copy number instead.
+
+The copy numbers rely on GeoModel's default conversion to Geant4. With
+`VolumeBuilder::SetParam(true)`, each region would become a
+`G4PVParameterised`, which ignores the region offset and numbers the tiles of
+every region from 0.
+
 The tile logical volumes are `/SHiP/upstream_tagger/fine_tile` and
 `/SHiP/upstream_tagger/coarse_tile`.
 
@@ -58,6 +64,8 @@ The tile logical volumes are `/SHiP/upstream_tagger/fine_tile` and
 > `tests/check_clashes.py` keys known clashes by volume name, and all tiles
 > of a region now share one. An entry for one tile in `known_clashes.json`
 > would therefore also hide a new clash of any other tile of that region.
+> The check also reports only the deepest clash per name, so one reported tile
+> clash can stand for several in the region.
 > List tile clashes by region only once the whole region is meant to be
 > covered.
 
