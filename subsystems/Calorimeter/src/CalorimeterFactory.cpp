@@ -7,16 +7,14 @@
 #include "SHiP/geometry/Calorimeter/CaloFibreHPLayer.h"
 #include "SHiP/geometry/Calorimeter/CalorimeterConstants.h"
 #include "SHiP/geometry/Materials.h"
+#include "SHiP/geometry/Placement.h"
 #include "SHiP/geometry/SubsystemRegistry.h"
 
 #include <GeoModelKernel/GeoBox.h>
 #include <GeoModelKernel/GeoDefinitions.h>
-#include <GeoModelKernel/GeoIdentifierTag.h>
 #include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
-#include <GeoModelKernel/GeoNameTag.h>
 #include <GeoModelKernel/GeoPhysVol.h>
-#include <GeoModelKernel/GeoTransform.h>
 
 #include <array>
 #include <cstddef>
@@ -119,12 +117,8 @@ class ModuleStack {
 
 void ModuleStack::place(const std::string& name, const PVLink& volume, units::LengthMm thickness) {
     const double z = gm(thickness);
-    m_container->add(make_intrusive<GeoNameTag>(name));
-    m_container->add(
-        make_intrusive<GeoIdentifierTag>(calo::layerCopyNumber(m_module, m_layerId++)));
-    m_container->add(
-        make_intrusive<GeoTransform>(GeoTrf::Translate3D(m_offsetX, m_offsetY, m_z + (0.5 * z))));
-    m_container->add(volume);
+    placeChild(*m_container, volume, name, calo::layerCopyNumber(m_module, m_layerId++),
+               GeoTrf::Translate3D(m_offsetX, m_offsetY, m_z + (0.5 * z)));
     m_z += z;
 }
 

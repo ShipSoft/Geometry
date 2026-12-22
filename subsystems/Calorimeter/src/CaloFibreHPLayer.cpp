@@ -4,14 +4,13 @@
 #include "SHiP/geometry/Calorimeter/CaloFibreHPLayer.h"
 
 #include "SHiP/geometry/Calorimeter/CalorimeterConstants.h"
+#include "SHiP/geometry/Placement.h"
 
 #include <GeoModelKernel/GeoBox.h>
-#include <GeoModelKernel/GeoIdentifierTag.h>
 #include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
 #include <GeoModelKernel/GeoNameTag.h>
 #include <GeoModelKernel/GeoPhysVol.h>
-#include <GeoModelKernel/GeoTransform.h>
 #include <GeoModelKernel/GeoTube.h>
 
 #include <format>
@@ -114,12 +113,9 @@ GeoIntrusivePtr<GeoPhysVol> calo_fibre_hp::makeLayer(
             const double fibrePosition = gm(centre.across);
             const double xPos = fibresAlongY ? fibrePosition : 0.0;
             const double yPos = fibresAlongY ? 0.0 : fibrePosition;
-            casingPhys->add(make_intrusive<GeoNameTag>(
-                std::format("HPL_{}_S{}_F{}_Clad", orient, sublayer, i)));
-            casingPhys->add(make_intrusive<GeoIdentifierTag>(calo::fibreCopyNumber(sublayer, i)));
-            casingPhys->add(make_intrusive<GeoTransform>(
-                GeoTrf::Translate3D(xPos, yPos, gm(centre.z)) * rotAxis));
-            casingPhys->add(fibre);
+            placeChild(*casingPhys, fibre, std::format("HPL_{}_S{}_F{}_Clad", orient, sublayer, i),
+                       calo::fibreCopyNumber(sublayer, i),
+                       GeoTrf::Translate3D(xPos, yPos, gm(centre.z)) * rotAxis);
         }
     }
     return casingPhys;
