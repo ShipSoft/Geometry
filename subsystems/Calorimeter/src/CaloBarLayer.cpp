@@ -3,12 +3,11 @@
 
 #include "SHiP/geometry/Calorimeter/CaloBarLayer.h"
 
-#include <GeoModelKernel/GeoIdentifierTag.h>
+#include "SHiP/geometry/Placement.h"
+
 #include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
-#include <GeoModelKernel/GeoNameTag.h>
 #include <GeoModelKernel/GeoPhysVol.h>
-#include <GeoModelKernel/GeoTransform.h>
 
 #include <format>
 #include <string>
@@ -30,10 +29,8 @@ GeoIntrusivePtr<GeoPhysVol> calo_bar::makeLayer(const GeoIntrusivePtr<const GeoL
         const double x = axis == BarAxis::AlongX ? barCenter : 0.0;
         const double y = axis == BarAxis::AlongX ? 0.0 : barCenter;
 
-        envPhys->add(make_intrusive<GeoNameTag>(std::format("{}_B{}", barTag, i)));
-        envPhys->add(make_intrusive<GeoIdentifierTag>(i));
-        envPhys->add(make_intrusive<GeoTransform>(GeoTrf::Translate3D(x, y, 0.0)));
-        envPhys->add(make_intrusive<GeoPhysVol>(barLog));
+        placeChild(*envPhys, make_intrusive<GeoPhysVol>(barLog), std::format("{}_B{}", barTag, i),
+                   i, GeoTrf::Translate3D(x, y, 0.0));
     }
     return envPhys;
 }

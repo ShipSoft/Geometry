@@ -4,11 +4,11 @@
 #include "SHiP/geometry/NeutrinoDetector/NeutrinoDetectorFactory.h"
 
 #include "SHiP/geometry/Materials.h"
+#include "SHiP/geometry/Placement.h"
 #include "SHiP/geometry/SubsystemRegistry.h"
 
 #include <GeoModelKernel/GeoBox.h>
 #include <GeoModelKernel/GeoDefinitions.h>
-#include <GeoModelKernel/GeoIdentifierTag.h>
 #include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
 #include <GeoModelKernel/GeoNameTag.h>
@@ -182,10 +182,8 @@ static_assert(hcalIronFitsSections(), "an HCAL iron plate is wider than its sect
 /// and position.
 void placeChild(GeoVPhysVol& mother, const GeoIntrusivePtr<const GeoLogVol>& log,
                 const std::string& name, int id, LengthMm x, LengthMm y, LengthMm z) {
-    mother.add(make_intrusive<GeoNameTag>(name));
-    mother.add(make_intrusive<GeoIdentifierTag>(id));
-    mother.add(make_intrusive<GeoTransform>(GeoTrf::Translate3D(gm(x), gm(y), gm(z))));
-    mother.add(make_intrusive<GeoPhysVol>(log));
+    SHiP::geometry::placeChild(mother, make_intrusive<GeoPhysVol>(log), name, id,
+                               GeoTrf::Translate3D(gm(x), gm(y), gm(z)));
 }
 
 /// Build the upstream PVT veto: three planes of seven bars, laid out working

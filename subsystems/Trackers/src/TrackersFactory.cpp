@@ -4,22 +4,20 @@
 #include "SHiP/geometry/Trackers/TrackersFactory.h"
 
 #include "SHiP/geometry/Materials.h"
+#include "SHiP/geometry/Placement.h"
 #include "SHiP/geometry/Publishing.h"
 #include "SHiP/geometry/SubsystemRegistry.h"
 
 #include <GeoModelKernel/GeoBox.h>
 #include <GeoModelKernel/GeoDefinitions.h>
 #include <GeoModelKernel/GeoFullPhysVol.h>
-#include <GeoModelKernel/GeoIdentifierTag.h>
 #include <GeoModelKernel/GeoIntrusivePtr.h>
 #include <GeoModelKernel/GeoLogVol.h>
-#include <GeoModelKernel/GeoNameTag.h>
 #include <GeoModelKernel/GeoPhysVol.h>
 #include <GeoModelKernel/GeoSerialDenominator.h>
 #include <GeoModelKernel/GeoSerialIdentifier.h>
 #include <GeoModelKernel/GeoSerialTransformer.h>
 #include <GeoModelKernel/GeoShapeSubtraction.h>
-#include <GeoModelKernel/GeoTransform.h>
 #include <GeoModelKernel/GeoTube.h>
 #include <GeoModelKernel/GeoXF.h>
 
@@ -138,10 +136,7 @@ GeoIntrusivePtr<GeoPhysVol> TrackersFactory::buildContainer(const Container& con
 
         // Name kept as "/SHiP/trackers/station_<n>" for downstream lookups.
         const std::string stationName = "/SHiP/trackers/station_" + std::to_string(i + 1);
-        containerPhys->add(make_intrusive<GeoNameTag>(stationName));
-        containerPhys->add(make_intrusive<GeoIdentifierTag>(i));
-        containerPhys->add(make_intrusive<GeoTransform>(stationTrf));
-        containerPhys->add(stationPhys);
+        placeChild(*containerPhys, stationPhys, stationName, i, stationTrf);
         // Published for tracking. This is a first step that matches Trout's
         // current tracking geometry (ShipSoft/Trout#71), where ACTS's GeoModel
         // plugin turns each station box into one plane surface. Straw-level
@@ -157,10 +152,8 @@ GeoIntrusivePtr<GeoPhysVol> TrackersFactory::buildContainer(const Container& con
     if (container.holdsTrackerMagnet) {
         const auto trackerMagnet = buildTrackerMagnet();
         const double relativeZ = gm(s_trackerMagnetZ - container.centreZ);
-        containerPhys->add(make_intrusive<GeoNameTag>("/SHiP/trackers/tracker_magnet"));
-        containerPhys->add(make_intrusive<GeoIdentifierTag>(s_nStations));
-        containerPhys->add(make_intrusive<GeoTransform>(GeoTrf::Translate3D(0.0, 0.0, relativeZ)));
-        containerPhys->add(trackerMagnet);
+        placeChild(*containerPhys, trackerMagnet, "/SHiP/trackers/tracker_magnet", s_nStations,
+                   GeoTrf::Translate3D(0.0, 0.0, relativeZ));
     }
 
     // Throws, leaving the caller's publishers unchanged, if a key is already
@@ -191,10 +184,7 @@ GeoIntrusivePtr<GeoFullPhysVol> TrackersFactory::buildStation(int stationIndex) 
         const GeoTrf::Translate3D viewTrf(0.0, gm(-s_stationYOffset), gm(s_viewZ.at(v)));
 
         const std::string viewName = stationName + "/view_" + std::to_string(v);
-        stationPhys->add(make_intrusive<GeoNameTag>(viewName));
-        stationPhys->add(make_intrusive<GeoIdentifierTag>(v));
-        stationPhys->add(make_intrusive<GeoTransform>(viewTrf));
-        stationPhys->add(viewPhys);
+        placeChild(*stationPhys, viewPhys, viewName, v, viewTrf);
     }
 
     return stationPhys;
@@ -216,29 +206,20 @@ GeoIntrusivePtr<GeoPhysVol> TrackersFactory::buildView(int stationIndex, int vie
     // Material frame.
     {
         const auto framePhys = buildFrame(stationIndex, viewIndex);
-        viewPhys->add(make_intrusive<GeoNameTag>(viewName + "/frame"));
-        viewPhys->add(make_intrusive<GeoIdentifierTag>(0));
-        viewPhys->add(make_intrusive<GeoTransform>(GeoTrf::Transform3D::Identity()));
-        viewPhys->add(framePhys);
+        placeChild(*viewPhys, framePhys, viewName + "/frame", 0, GeoTrf::Transform3D::Identity());
     }
 
     // Two sub-layers of straws at z = ±kSubLayerOffsetZ.
 
     {
         const auto sub0 = buildSubLayer(stationIndex, viewIndex, false);
-        viewPhys->add(make_intrusive<GeoNameTag>(viewName + "/sublayer_0"));
-        viewPhys->add(make_intrusive<GeoIdentifierTag>(0));
-        viewPhys->add(
-            make_intrusive<GeoTransform>(GeoTrf::Translate3D(0.0, 0.0, gm(-kSubLayerOffsetZ))));
-        viewPhys->add(sub0);
+        placeChild(*viewPhys, sub0, viewName + "/sublayer_0", 0,
+                   GeoTrf::Translate3D(0.0, 0.0, gm(-kSubLayerOffsetZ)));
     }
     {
         const auto sub1 = buildSubLayer(stationIndex, viewIndex, true);
-        viewPhys->add(make_intrusive<GeoNameTag>(viewName + "/sublayer_1"));
-        viewPhys->add(make_intrusive<GeoIdentifierTag>(1));
-        viewPhys->add(
-            make_intrusive<GeoTransform>(GeoTrf::Translate3D(0.0, 0.0, gm(+kSubLayerOffsetZ))));
-        viewPhys->add(sub1);
+        placeChild(*viewPhys, sub1, viewName + "/sublayer_1", 1,
+                   GeoTrf::Translate3D(0.0, 0.0, gm(+kSubLayerOffsetZ)));
     }
 
     return viewPhys;
@@ -295,11 +276,10 @@ GeoIntrusivePtr<GeoPhysVol> TrackersFactory::buildSubLayer(int stationIndex, int
     const double half = (s_modulesPerSubLayer - 1) / 2.0;
     for (int m = 0; m < s_modulesPerSubLayer; ++m) {
         const double y = (m - half) * pitch;
-        subPhys->add(make_intrusive<GeoNameTag>(subName + "/module_" + std::to_string(m)));
-        subPhys->add(make_intrusive<GeoIdentifierTag>(m));
-        subPhys->add(
-            make_intrusive<GeoTransform>(GeoTrf::Translate3D(0.0, y, 0.0) * tilt * stagger));
-        subPhys->add(buildModule(strawCopyNumber(stationIndex, viewIndex, subLayerIndex, m, 0)));
+        placeChild(*subPhys,
+                   buildModule(strawCopyNumber(stationIndex, viewIndex, subLayerIndex, m, 0)),
+                   subName + "/module_" + std::to_string(m), m,
+                   GeoTrf::Translate3D(0.0, y, 0.0) * tilt * stagger);
     }
 
     return subPhys;
@@ -371,10 +351,7 @@ GeoIntrusivePtr<GeoPhysVol> TrackersFactory::buildStraw() {
     const auto gasLog = make_intrusive<GeoLogVol>("/SHiP/trackers/straw_gas", gasTube, gas);
     const auto gasPhys = make_intrusive<GeoPhysVol>(gasLog);
 
-    wallPhys->add(make_intrusive<GeoNameTag>("/SHiP/trackers/straw_gas"));
-    wallPhys->add(make_intrusive<GeoIdentifierTag>(0));
-    wallPhys->add(make_intrusive<GeoTransform>(GeoTrf::Transform3D::Identity()));
-    wallPhys->add(gasPhys);
+    placeChild(*wallPhys, gasPhys, "/SHiP/trackers/straw_gas", 0, GeoTrf::Transform3D::Identity());
 
     m_strawPhys = wallPhys;
     return wallPhys;
