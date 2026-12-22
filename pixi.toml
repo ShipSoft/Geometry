@@ -24,7 +24,7 @@ requires-pixi = ">=0.85"
 # release (ShipSoft/ship-conda-recipes#261).
 [package]
 name = "shipgeometry"
-version = "0.3.0"
+version = "0.4.0"
 
 [package.build]
 backend = { name = "pixi-build-cmake", version = "0.*" }

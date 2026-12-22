@@ -2,6 +2,190 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.0] - 2026-12-22
+
+### Features
+
+- Render geometry figures offscreen
+- *(neutrino-detector)* Add the MGC
+- *(neutrino-detector)* Add target timing layers
+- *(neutrino-detector)* Resize the HCAL
+- *(muonshield)* [**breaking**] Build the TRY_2026 hadron stopper and magnets M1-M7
+- *(muonshield,snd)* [**breaking**] Move the SND into M5 and M6 with a stepped cavity
+- Add steel supports to MTC
+- Provide unique indexes to steel support volumes
+- Build steel support shapes and volumes only when needed, and remove redundant y variable
+- Tie placement to creation in the steellog check
+- Add HCalSteelSupports test
+- Add iron dx test
+- *(trackers)* Publish the tracker stations
+- *(calorimeter)* [**breaking**] Give every layer a copy number unique across modules
+- Add named detector configurations
+- *(apps)* Record commit and configuration in .db
+- *(calorimeter-lhcb)* Add LHCb-type calorimeter
+- *(apps)* Record standalone builds as standalone
+
+### Bug fixes
+
+- Link subsystem libraries on macOS
+- *(calorimeter)* [**breaking**] Close-pack the HPL fibre sublayers
+- *(calorimeter)* Tolerate rounding in the HPL fibre count
+- *(calorimeter)* Validate HPL inputs before placing the casing
+- *(muonshield)* [**breaking**] Cut the SND cavity out of the muon-shield container
+- *(pixi)* Diff clang-tidy-diff against the merge base
+- *(DecayVolume)* Fill the decay region with helium at ambient pressure
+- *(layout)* [**breaking**] Follow integration layout 2026-2 along the beam
+- *(magnet)* Size the spectrometer magnet from the integration CAD model
+- *(cavern)* Remove the target pit
+- *(trackers)* Size the station envelope from the integration CAD model
+- *(cmake)* Point build-tree include paths at PROJECT_SOURCE_DIR
+- *(apps)* Make validate_geometry fail on a broken database
+- *(timing)* Use the 0.46 m slot of the integration layout
+- *(geometry)* Keep Publishing.o in static links
+- *(geometry)* Include GeoModel headers instead of forward declarations
+- *(apps)* Check every tracker station before skipping the publish check
+- *(geometry)* Leave publishers unchanged when a build fails
+- *(geometry)* Take the staged publishers by value in merge()
+- *(apps)* Fail the publish check when a query fails
+- *(geometry)* Keep cached and returned volumes alive under GeoIntrusivePtr
+- *(apps)* Check the sqlite3_bind_text result in validate_geometry
+- *(calorimeter)* Reject HPL rows too long for the fibre copy number
+- *(calorimeter)* Reject oversized HPL rows before the int conversion
+- *(calorimeter)* Reject a non-positive HPL casing width
+- *(upstream_tagger)* [**breaking**] Number tiles uniquely across the tagger
+- *(trackers)* [**breaking**] Follow the DSST design for the views and modules
+- Keep a single subsystem registry across shared libraries
+- *(apps)* Warn when the commit cannot be determined
+- *(trackers)* [**breaking**] Split the container around the magnet
+- Install the git hooks with prek's own options
+- Check the hooks path and drop old hook registrations
+- Require prek 0.6.1, the first with uninstall --scope
+- *(calorimeter)* [**breaking**] Keep the container out of the ECN3 floor
+- *(cmake)* [**breaking**] Accept only the requested minor version
+
+### Refactor
+
+- Apply clang-tidy's performance-avoid-endl fix-its
+- Apply clang-tidy's readability-braces-around-statements fix-its
+- Apply clang-tidy's readability-math-missing-parentheses fix-its
+- Apply clang-tidy's readability-isolate-declaration fix-its
+- Apply clang-tidy's readability-qualified-auto fix-its
+- Apply clang-tidy's readability-redundant-parentheses fix-its
+- Apply clang-tidy's modernize-use-designated-initializers fix-its
+- Apply clang-tidy's misc-const-correctness fix-its
+- *(geometry)* Pass Publishers explicitly instead of a thread-local scope
+- *(apps)* Pass string_view to validate_geometry's SQLite helpers
+- *(geometry)* [**breaking**] Hold built and published volumes in GeoIntrusivePtr
+- *(geometry)* [**breaking**] Hold materials in GeoIntrusivePtr and take names as views
+- *(muonshield)* [**breaking**] Own GeoModel nodes through GeoIntrusivePtr
+- *(timingdetector)* [**breaking**] Own GeoModel nodes through GeoIntrusivePtr
+- *(upstreamtagger)* [**breaking**] Own GeoModel nodes through GeoIntrusivePtr
+- *(calorimeter)* [**breaking**] Own GeoModel nodes through GeoIntrusivePtr
+- *(neutrino-detector)* [**breaking**] Own GeoModel nodes through GeoIntrusivePtr
+- *(target)* [**breaking**] Own GeoModel nodes through GeoIntrusivePtr
+- *(magnet)* [**breaking**] Own GeoModel nodes through GeoIntrusivePtr
+- *(cavern)* [**breaking**] Own GeoModel nodes through GeoIntrusivePtr
+- *(decayvolume)* [**breaking**] Own GeoModel nodes through GeoIntrusivePtr
+- *(trackers)* [**breaking**] Own GeoModel nodes through GeoIntrusivePtr
+- *(target)* Place volumes through a shared Placer
+- *(calorimeter)* [**breaking**] Place the HPL casing without an air envelope
+- *(calorimeter)* [**breaking**] Remove the unused layer placement helpers
+- *(calorimeter)* Split buildStack into a module stack
+- *(calorimeter)* Keep the stack internals out of the header
+- *(magnet,cavern)* Place volumes through the shared helpers
+- [**breaking**] Remove the pre-0.3.0 headers and CMake targets
+- Place Trackers, Calorimeter and NeutrinoDetector volumes with placeChild
+
+### Documentation
+
+- Run the clash-list refresh with python3
+- Describe the standard geometry figures
+- Drop GeoModelTools from the README
+- Run gmex through pixi exec
+- *(calorimeter)* Correct the HPL fibre coverage of the SiPM
+- Link documentation site from README
+- Add a Codecov badge to the README
+- *(layout)* Say which upstream tagger face is flush with the decay volume
+- *(cavern,muonshield)* Cite released integration layout 2026-2
+- Describe the new MTC steel support in the README
+- Use exact material name in README
+- Explain widths of irons and supporting steel at each section
+- *(trackers)* Mark station-level publishing as a first step
+- *(calorimeter)* Document where each hit index lives
+- *(calorimeter)* Describe hits in the shared absorber plates
+- *(upstream_tagger)* Correct the tile numbering description
+- *(upstream_tagger)* State the conversion the copy numbers need
+- Describe how to build repeated volumes
+- *(calorimeter-lhcb)* Keep the other detectors sensitive in aegir
+
+### Performance
+
+- *(neutrinodetector)* [**breaking**] Share each section's fibre planes across its layers
+- *(calorimeter)* [**breaking**] Share one HPL casing per fibre orientation
+- *(calorimeter)* Share one fibre volume within each HPL casing
+- *(calorimeter)* [**breaking**] Share one filled envelope per bar layer type
+- *(calorimeter)* Share the lead and iron plates
+- *(upstream_tagger)* [**breaking**] Place each region's tiles with one serial transformer
+
+### Styling
+
+- Fix clang-tidy warnings related to this pull request, const requirement and use gsl at instead of old style c++ static array indexing
+- Apply pixi run lint fixes
+- Use snake case for new variables
+- Reduce number of gsl at call to only the needed ones, then pixi run lint cleaning
+- Improving tests and applying new clang tidy findings
+- Apply clang-tidy findings
+- Use section_XY directly
+- Minor formatting changes
+- Apply pixi run lint
+- Apply clang tidy findings
+- Use const auto* instead of auto
+- Update documentation and replace repeated expressions with the halfXY variable
+- *(calorimeter)* Resolve clang-tidy findings on changed lines
+- *(calorimeter)* Concatenate the namespaces in CaloFibreHPLayer.h
+
+### Testing
+
+- Check the built geometry for overlaps with gmclash
+- Run the overlap check on x86_64 only
+- Match known clashes by volume and warn on depth
+- Reject duplicate volumes in the known clashes
+- *(magnet)* Check the yoke and both coil packs
+- *(apps)* Fail validation when the tracker stations are not published
+- *(upstream_tagger)* Pin the tile grid and copy numbers
+
+### Miscellaneous
+
+- Add CODEOWNERS matching the FairShip subsystem contacts
+- Make Matei Climescu a default codeowner
+- Sync shared configs
+- Update pixi lock file
+- Open automated PRs as ship's mate
+- Fail pull requests on new clang-tidy findings
+- Update pixi lock file
+- Measure test coverage and upload it to Codecov
+- Leave the subsystem tests out of the coverage report
+- Move pixi lock updates to Renovate
+- Run the tests under AddressSanitizer with leak checking
+- Build and test on osx-arm64
+- Let the tools count the CPUs instead of calling nproc
+- Declare the macOS 13.3 floor on the osx-arm64 platform entry
+- Check the aggregator jobs with check-jobs
+- Add dispatch call to event display
+- Break the needs cycle and dispatch with the app token
+- Keep a failed sea-cucumber dispatch from failing main
+- Only dispatch to sea-cucumber from the tip of main
+
+### Build
+
+- Pin Geant4 to 11.4.3
+- Add python to the default environment
+- Depend only on the GeoModel packages we use
+- Keep the lint environment on Python 3.14
+- Require LLVM 20 for the clang-tidy-diff task
+- Require GeoModel 6.33 for key-indexed publishing
+- Require GeoModel 6.33 in the installed package config
+- Require GeoModel 6.34
 ## [0.3.0] - 2026-10-20
 
 ### Features
