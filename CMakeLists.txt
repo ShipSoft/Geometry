@@ -134,7 +134,9 @@ configure_package_config_file(
 write_basic_package_version_file(
     ${CMAKE_CURRENT_BINARY_DIR}/SHiPGeometryConfigVersion.cmake
     VERSION ${PROJECT_VERSION}
-    COMPATIBILITY SameMajorVersion
+    # While the major version is 0, a new minor version may break the API, so a
+    # request for 0.3 must not accept 0.4. Change this at 1.0.
+    COMPATIBILITY SameMinorVersion
 )
 
 install(
