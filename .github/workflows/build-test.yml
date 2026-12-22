@@ -45,7 +45,9 @@ jobs:
     name: Notify sea-cucumber a new Geometry is available
     runs-on: ubuntu-latest
     needs: [all-checks]
-    permissions: {}
+    permissions:
+      # Read the tip of main to skip outdated commits.
+      contents: read
     # A failed notification shouldn't turn the main build red.
     continue-on-error: true
 
@@ -57,7 +59,23 @@ jobs:
       }}
 
     steps:
+      # A re-run of an older run (e.g. after a flaky job) would otherwise
+      # roll the event display back to an older geometry.
+      - name: Check this commit is still the tip of main
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ "$tip" == "$GITHUB_SHA" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipping dispatch: $GITHUB_SHA is not the tip of main ($tip)"
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Create app token
+        if: steps.tip.outputs.current == 'true'
         id: app-token
         uses: actions/create-github-app-token@v3
         with:
@@ -69,6 +87,7 @@ jobs:
           permission-contents: write
 
       - name: Dispatch artifact availability
+        if: steps.tip.outputs.current == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           ARTIFACT_NAME: ship_geometry-${{ github.sha }}
